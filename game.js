@@ -84,6 +84,9 @@
     elapsedTime: 0,
     pickups: [],
     collectPopups: [],
+    movingRocks: [],
+    darknessZones: [],
+    hazardCooldown: 0,
     exit: { x: 830, y: 295, radius: 28 },
     tutorial: {
       moved: false,
@@ -191,6 +194,9 @@
 
     if (levelNum === 1) {
       game.player.fuelDrainRate = 3.2;
+      game.player.baseLanternRadius = 195;
+      game.movingRocks = [];
+      game.darknessZones = [];
       game.obstacles = [
         { type: "pillar", x: 290, y: 270, radius: 28, height: 64 },
         { type: "pillar", x: 675, y: 262, radius: 30, height: 68 },
@@ -244,6 +250,47 @@
         { type: "fuel", x: 668, y: 305, radius: 13, value: 30, collected: false, phase: 2.6 },
         { type: "fuel", x: 805, y: 205, radius: 13, value: 30, collected: false, phase: 3.2 },
       ];
+      // Predictable moving boulder hazards on visible stone tracks
+      game.movingRocks = [
+        {
+          x: 332,
+          y: 250,
+          baseX: 332,
+          baseY: 250,
+          ampX: 0,
+          ampY: 110,
+          speed: 1.55,
+          phase: 0,
+          radius: 19,
+        },
+        {
+          x: 508,
+          y: 295,
+          baseX: 508,
+          baseY: 295,
+          ampX: 0,
+          ampY: 118,
+          speed: 1.85,
+          phase: Math.PI * 0.65,
+          radius: 20,
+        },
+        {
+          x: 668,
+          y: 305,
+          baseX: 668,
+          baseY: 305,
+          ampX: 0,
+          ampY: 108,
+          speed: 2.1,
+          phase: Math.PI * 1.2,
+          radius: 19,
+        },
+      ];
+      // Heavy shadow zones that suppress lantern light radius
+      game.darknessZones = [
+        { x: 332, y: 205, radius: 68 },
+        { x: 595, y: 300, radius: 74 },
+      ];
     }
 
     game.player.x = 148;
@@ -254,6 +301,7 @@
     game.player.fuel = game.player.maxFuel;
     game.player.lanternActive = true;
     game.player.lanternRadius = game.player.baseLanternRadius;
+    game.hazardCooldown = 0;
     game.collectPopups = [];
     if (levelText) levelText.textContent = String(game.level);
     if (levelOverlay) levelOverlay.classList.add("hidden");
@@ -489,10 +537,63 @@
       updatePlayer(dt);
       updateLanternFuel(dt);
       updatePickups(dt);
+      updateHazards(dt);
       checkExit();
     }
     updateMotes(dt);
     updateWater(dt);
+  }
+
+  function isInDarknessZone(x, y) {
+    for (const z of game.darknessZones) {
+      if (Math.hypot(x - z.x, y - z.y) < z.radius) return true;
+    }
+    return false;
+  }
+
+  function updateHazards(dt) {
+    const p = game.player;
+    if (game.hazardCooldown > 0) {
+      game.hazardCooldown = Math.max(0, game.hazardCooldown - dt);
+    }
+
+    for (const rock of game.movingRocks) {
+      rock.x = rock.baseX + Math.sin(game.time * rock.speed + rock.phase) * rock.ampX;
+      rock.y = rock.baseY + Math.sin(game.time * rock.speed + rock.phase) * rock.ampY;
+
+      const dx = p.x - rock.x;
+      const dy = p.y - rock.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = p.radius + rock.radius;
+
+      if (dist < minDist) {
+        const nx = dist === 0 ? 1 : dx / dist;
+        const ny = dist === 0 ? 0 : dy / dist;
+        const overlap = minDist - dist;
+        p.x += nx * overlap;
+        p.y += ny * overlap;
+
+        if (game.hazardCooldown <= 0) {
+          game.hazardCooldown = 0.85;
+          // Knock player away and drain a chunk of lantern fuel
+          p.vx = nx * 240;
+          p.vy = ny * 240;
+          const fuelLoss = 14;
+          p.fuel = Math.max(0, p.fuel - fuelLoss);
+          game.collectPopups.push({
+            x: p.x,
+            y: p.y - 24,
+            text: `-${fuelLoss}% FUEL`,
+            color: "#ff7a6b",
+            life: 0.9,
+          });
+          if (p.fuel <= 0) {
+            p.lanternActive = false;
+            showEndOverlay("lost");
+          }
+        }
+      }
+    }
   }
 
   function checkExit() {
@@ -574,6 +675,7 @@
 
     const ratio = p.fuel / p.maxFuel;
     const isLit = p.lanternActive && ratio > 0;
+    const inDarkZone = isInDarknessZone(p.x, p.y);
     let targetRadius = p.baseLanternRadius;
 
     if (!isLit) {
@@ -582,6 +684,11 @@
       // Gradually dim the lantern as fuel gets low
       const t = ratio / 0.3;
       targetRadius = p.emptyLanternRadius + (p.baseLanternRadius - p.emptyLanternRadius) * (0.35 + 0.65 * t);
+    }
+
+    if (isLit && inDarkZone) {
+      // Darkness zones suppress visibility, forcing careful timing
+      targetRadius = Math.min(targetRadius, 92);
     }
 
     p.lanternRadius += (targetRadius - p.lanternRadius) * Math.min(1, dt * 6);
@@ -606,6 +713,8 @@
     if (statusText) {
       if (ratio <= 0) {
         statusText.textContent = "Lantern fuel empty! Press R to refuel.";
+      } else if (inDarkZone) {
+        statusText.textContent = "Darkness zone — visibility reduced!";
       } else if (!p.lanternActive) {
         statusText.textContent = "Lantern off — conserving fuel.";
       } else if (ratio < 0.3) {
@@ -923,10 +1032,29 @@
   }
 
   function drawEntitiesSorted() {
+    // Draw patrol tracks behind moving rocks
+    for (const rock of game.movingRocks) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(180, 110, 95, 0.28)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(rock.baseX - rock.ampX, rock.baseY - rock.ampY);
+      ctx.lineTo(rock.baseX + rock.ampX, rock.baseY + rock.ampY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     const items = game.obstacles.map((obs) => ({
       sortY: obs.y,
       draw: () => drawObstacle(obs),
     }));
+    for (const rock of game.movingRocks) {
+      items.push({
+        sortY: rock.y,
+        draw: () => drawMovingRock(rock),
+      });
+    }
     for (const pickup of game.pickups) {
       if (pickup.collected) continue;
       items.push({
@@ -942,6 +1070,43 @@
     for (const item of items) {
       item.draw();
     }
+  }
+
+  function drawMovingRock(rock) {
+    const r = rock.radius;
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+    ctx.beginPath();
+    ctx.ellipse(rock.x, rock.y + r * 0.65, r * 1.05, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rolling/pulsing boulder body with subtle danger rim
+    const grad = ctx.createRadialGradient(rock.x - r * 0.3, rock.y - r * 0.3, 2, rock.x, rock.y, r);
+    grad.addColorStop(0, "#755250");
+    grad.addColorStop(0.65, "#3b2c36");
+    grad.addColorStop(1, "#1e1620");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(rock.x, rock.y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255, 118, 92, 0.7)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Rotating crack lines to convey motion
+    const spin = Math.sin(game.time * rock.speed + rock.phase) * 1.8;
+    ctx.save();
+    ctx.translate(rock.x, rock.y);
+    ctx.rotate(spin);
+    ctx.strokeStyle = "rgba(255, 175, 145, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.55, -r * 0.2);
+    ctx.lineTo(r * 0.1, r * 0.1);
+    ctx.lineTo(r * 0.5, -r * 0.35);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawPickup(item) {
@@ -1714,6 +1879,19 @@
 
     // 4. Composite darkness layer on top of the cave
     ctx.drawImage(lightCanvas, 0, 0);
+
+    // 4b. Heavy swirling darkness zones in Level 2
+    for (const z of game.darknessZones) {
+      const pulse = 1 + Math.sin(game.time * 2 + z.x * 0.02) * 0.05;
+      const zGrad = ctx.createRadialGradient(z.x, z.y, z.radius * 0.2, z.x, z.y, z.radius * pulse);
+      zGrad.addColorStop(0, "rgba(2, 3, 8, 0.88)");
+      zGrad.addColorStop(0.7, "rgba(6, 5, 18, 0.55)");
+      zGrad.addColorStop(1, "rgba(6, 5, 18, 0)");
+      ctx.fillStyle = zGrad;
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, z.radius * pulse, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 5. Crisp glowing flame bloom on top of everything
     ctx.save();
