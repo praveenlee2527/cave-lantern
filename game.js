@@ -25,8 +25,20 @@
     },
     motes: [],
     ceilingPoints: [],
+    ceilingInnerPoints: [],
     floorPoints: [],
+    floorInnerPoints: [],
+    leftWallPoints: [],
+    rightWallPoints: [],
     farPillars: [],
+    stalactites: [],
+    stalagmites: [],
+    crystals: [],
+    stones: [],
+    mushrooms: [],
+    vines: [],
+    waterDrops: [],
+    ripples: [],
   };
 
   // --- Input Setup ---
@@ -50,46 +62,183 @@
 
   // --- Procedural Cave Geometry ---
   function buildCave() {
-    const step = 40;
+    const step = 32;
     const count = Math.ceil(GAME_WIDTH / step) + 1;
 
-    // Jagged ceiling profile with stalactites
+    // Jagged ceiling profile (outer & inner strata for rocky depth)
     game.ceilingPoints = [];
+    game.ceilingInnerPoints = [];
     for (let i = 0; i < count; i++) {
       const x = i * step;
-      const base = 68 + Math.sin(i * 0.6) * 18 + Math.cos(i * 1.7) * 14;
-      const stalactite = i % 3 === 1 ? 26 + ((i * 19) % 28) : 0;
-      game.ceilingPoints.push({ x, y: base + stalactite });
+      const arch = Math.sin((x / GAME_WIDTH) * Math.PI) * 26;
+      const wave = Math.sin(i * 0.7) * 16 + Math.cos(i * 1.9) * 12;
+      const y = 78 - arch + wave;
+      game.ceilingPoints.push({ x, y });
+      game.ceilingInnerPoints.push({ x, y: y - 16 - ((i * 7) % 10) });
     }
 
-    // Uneven cave floor with gentle dips
+    // Uneven rocky floor profile
     game.floorPoints = [];
+    game.floorInnerPoints = [];
     for (let i = 0; i < count; i++) {
       const x = i * step;
-      const base = GAME_HEIGHT - 74 + Math.cos(i * 0.5) * 14 + Math.sin(i * 1.4) * 10;
-      const stalagmite = i % 5 === 2 ? -18 - ((i * 13) % 16) : 0;
-      game.floorPoints.push({ x, y: base + stalagmite });
+      const dip = Math.sin((x / GAME_WIDTH) * Math.PI) * 18;
+      const wave = Math.cos(i * 0.6) * 10 + Math.sin(i * 1.5) * 8;
+      const y = GAME_HEIGHT - 88 + dip + wave;
+      game.floorPoints.push({ x, y });
+      game.floorInnerPoints.push({ x, y: y + 18 + ((i * 5) % 10) });
     }
+
+    // Side rocky walls framing the single-screen cavern
+    game.leftWallPoints = [
+      { x: 0, y: 0 },
+      { x: 74, y: 70 },
+      { x: 52, y: 150 },
+      { x: 82, y: 235 },
+      { x: 48, y: 318 },
+      { x: 76, y: 400 },
+      { x: 58, y: 470 },
+      { x: 96, y: GAME_HEIGHT },
+      { x: 0, y: GAME_HEIGHT },
+    ];
+
+    game.rightWallPoints = [
+      { x: GAME_WIDTH, y: 0 },
+      { x: GAME_WIDTH - 80, y: 65 },
+      { x: GAME_WIDTH - 50, y: 145 },
+      { x: GAME_WIDTH - 86, y: 225 },
+      { x: GAME_WIDTH - 54, y: 315 },
+      { x: GAME_WIDTH - 82, y: 405 },
+      { x: GAME_WIDTH - 62, y: 475 },
+      { x: GAME_WIDTH - 102, y: GAME_HEIGHT },
+      { x: GAME_WIDTH, y: GAME_HEIGHT },
+    ];
 
     // Background stone pillars for depth
     game.farPillars = [
-      { x: 140, width: 68, sway: 8 },
-      { x: 350, width: 52, sway: -6 },
-      { x: 610, width: 76, sway: 10 },
-      { x: 830, width: 58, sway: -8 },
+      { x: 165, width: 72, sway: 10 },
+      { x: 335, width: 48, sway: -6 },
+      { x: 635, width: 56, sway: 8 },
+      { x: 805, width: 78, sway: -10 },
     ];
 
-    // Floating dust motes
+    // Hanging stalactites
+    game.stalactites = [
+      { x: 120, y: 64, width: 22, length: 68 },
+      { x: 196, y: 58, width: 16, length: 48 },
+      { x: 280, y: 50, width: 26, length: 82 },
+      { x: 392, y: 46, width: 18, length: 56 },
+      { x: 488, y: 44, width: 24, length: 62, drips: true },
+      { x: 590, y: 48, width: 20, length: 74, drips: true },
+      { x: 695, y: 54, width: 28, length: 86 },
+      { x: 780, y: 60, width: 18, length: 54 },
+      { x: 848, y: 68, width: 24, length: 66 },
+    ];
+
+    // Rising stalagmites
+    game.stalagmites = [
+      { x: 112, y: GAME_HEIGHT - 74, width: 28, height: 64 },
+      { x: 152, y: GAME_HEIGHT - 76, width: 18, height: 38 },
+      { x: 782, y: GAME_HEIGHT - 76, width: 22, height: 48 },
+      { x: 842, y: GAME_HEIGHT - 72, width: 30, height: 72 },
+    ];
+
+    // Glowing crystal clusters (cyan & violet)
+    game.crystals = [
+      {
+        x: 195,
+        y: GAME_HEIGHT - 76,
+        color: "#4de2e6",
+        glow: "rgba(77, 226, 230, 0.28)",
+        shards: [
+          { angle: -0.35, len: 38, w: 9 },
+          { angle: 0.05, len: 52, w: 11 },
+          { angle: 0.42, len: 30, w: 8 },
+        ],
+      },
+      {
+        x: 736,
+        y: GAME_HEIGHT - 74,
+        color: "#9a7cff",
+        glow: "rgba(154, 124, 255, 0.26)",
+        shards: [
+          { angle: -0.4, len: 32, w: 8 },
+          { angle: -0.05, len: 50, w: 11 },
+          { angle: 0.35, len: 36, w: 9 },
+        ],
+      },
+      {
+        x: 92,
+        y: 256,
+        color: "#4de2e6",
+        glow: "rgba(77, 226, 230, 0.22)",
+        shards: [
+          { angle: 0.85, len: 30, w: 7 },
+          { angle: 1.25, len: 42, w: 9 },
+        ],
+      },
+      {
+        x: GAME_WIDTH - 96,
+        y: 214,
+        color: "#9a7cff",
+        glow: "rgba(154, 124, 255, 0.22)",
+        shards: [
+          { angle: -1.1, len: 38, w: 9 },
+          { angle: -0.7, len: 26, w: 7 },
+        ],
+      },
+    ];
+
+    // Scattered cave stones & boulders
+    game.stones = [
+      { x: 250, y: GAME_HEIGHT - 70, rx: 22, ry: 12 },
+      { x: 282, y: GAME_HEIGHT - 64, rx: 14, ry: 8 },
+      { x: 356, y: GAME_HEIGHT - 66, rx: 18, ry: 10 },
+      { x: 642, y: GAME_HEIGHT - 68, rx: 24, ry: 13 },
+      { x: 676, y: GAME_HEIGHT - 62, rx: 15, ry: 9 },
+      { x: 420, y: GAME_HEIGHT - 62, rx: 12, ry: 7 },
+    ];
+
+    // Bioluminescent mushrooms
+    game.mushrooms = [
+      { x: 236, y: GAME_HEIGHT - 74, h: 16, r: 7, color: "#5ef2d6" },
+      { x: 246, y: GAME_HEIGHT - 72, h: 11, r: 5, color: "#5ef2d6" },
+      { x: 694, y: GAME_HEIGHT - 73, h: 15, r: 6.5, color: "#c29bff" },
+      { x: 706, y: GAME_HEIGHT - 70, h: 10, r: 4.5, color: "#c29bff" },
+    ];
+
+    // Hanging cave vines / roots
+    game.vines = [
+      { x: 148, y: 66, len: 92, phase: 0.4 },
+      { x: 318, y: 52, len: 74, phase: 1.7 },
+      { x: 664, y: 54, len: 88, phase: 2.5 },
+      { x: 820, y: 66, len: 68, phase: 0.9 },
+    ];
+
+    // Animated water drops from dripping stalactites
+    game.waterDrops = [
+      { x: 488, startY: 106, y: 140, vy: 40, targetY: GAME_HEIGHT - 74, delay: 0.4 },
+      { x: 590, startY: 122, y: 210, vy: 40, targetY: GAME_HEIGHT - 74, delay: 1.8 },
+    ];
+    game.ripples = [];
+
+    // Floating dust motes & bioluminescent spores
     game.motes = [];
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 56; i++) {
+      const isSpore = i % 3 === 0;
       game.motes.push({
-        x: Math.random() * GAME_WIDTH,
-        y: 80 + Math.random() * (GAME_HEIGHT - 160),
-        radius: 1 + Math.random() * 1.8,
-        speedX: -6 + Math.random() * 12,
-        speedY: -8 - Math.random() * 10,
-        alpha: 0.18 + Math.random() * 0.4,
+        x: 70 + Math.random() * (GAME_WIDTH - 140),
+        y: 85 + Math.random() * (GAME_HEIGHT - 170),
+        radius: isSpore ? 1.4 + Math.random() * 1.8 : 0.9 + Math.random() * 1.4,
+        speedX: -7 + Math.random() * 14,
+        speedY: -7 - Math.random() * 10,
+        alpha: 0.22 + Math.random() * 0.42,
         phase: Math.random() * Math.PI * 2,
+        color: isSpore
+          ? i % 2 === 0
+            ? "102, 236, 232"
+            : "176, 146, 255"
+          : "245, 200, 115",
       });
     }
   }
@@ -100,6 +249,7 @@
 
     updatePlayer(dt);
     updateMotes(dt);
+    updateWater(dt);
   }
 
   function updatePlayer(dt) {
@@ -129,9 +279,9 @@
     p.y += p.vy * dt;
 
     // Keep player inside the playable cavern bounds
-    const padX = p.radius + 14;
+    const padX = p.radius + 78;
     const minY = 128;
-    const maxY = GAME_HEIGHT - 106;
+    const maxY = GAME_HEIGHT - 108;
 
     p.x = Math.max(padX, Math.min(GAME_WIDTH - padX, p.x));
     p.y = Math.max(minY, Math.min(maxY, p.y));
@@ -146,8 +296,40 @@
         mote.y = GAME_HEIGHT - 85;
         mote.x = Math.random() * GAME_WIDTH;
       }
-      if (mote.x < 0) mote.x = GAME_WIDTH;
-      if (mote.x > GAME_WIDTH) mote.x = 0;
+      if (mote.x < 60) mote.x = GAME_WIDTH - 60;
+      if (mote.x > GAME_WIDTH - 60) mote.x = 60;
+    }
+  }
+
+  function updateWater(dt) {
+    for (const drop of game.waterDrops) {
+      if (drop.delay > 0) {
+        drop.delay -= dt;
+        continue;
+      }
+      drop.vy += 420 * dt;
+      drop.y += drop.vy * dt;
+
+      if (drop.y >= drop.targetY) {
+        game.ripples.push({
+          x: drop.x,
+          y: drop.targetY,
+          radius: 4,
+          alpha: 0.75,
+        });
+        drop.y = drop.startY;
+        drop.vy = 20;
+        drop.delay = 1.6 + Math.random() * 1.8;
+      }
+    }
+
+    for (let i = game.ripples.length - 1; i >= 0; i--) {
+      const r = game.ripples[i];
+      r.radius += 28 * dt;
+      r.alpha -= 0.75 * dt;
+      if (r.alpha <= 0) {
+        game.ripples.splice(i, 1);
+      }
     }
   }
 
@@ -157,7 +339,17 @@
 
     drawCaveBackground();
     drawFarPillars();
+    drawAncientArch();
+    drawVines();
+    drawStalactites();
+    drawWaterPool();
+    drawStalagmites();
     drawCaveShell();
+    drawSideWalls();
+    drawCrystals();
+    drawStones();
+    drawMushrooms();
+    drawWaterDrops();
     drawPlayer();
     drawMotes();
     drawDarknessOverlay();
@@ -165,31 +357,37 @@
 
   function drawCaveBackground() {
     const bgGrad = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
-    bgGrad.addColorStop(0, "#090b12");
-    bgGrad.addColorStop(0.5, "#111521");
-    bgGrad.addColorStop(1, "#0a0c13");
+    bgGrad.addColorStop(0, "#090d16");
+    bgGrad.addColorStop(0.5, "#121a2a");
+    bgGrad.addColorStop(1, "#090d15");
 
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-    // Subtle deep cavern arch glow
-    const archGrad = ctx.createRadialGradient(
+    // Soft bioluminescent cavern haze
+    const hazeGrad = ctx.createRadialGradient(
       GAME_WIDTH * 0.5,
-      GAME_HEIGHT * 0.48,
-      60,
+      GAME_HEIGHT * 0.5,
+      50,
       GAME_WIDTH * 0.5,
-      GAME_HEIGHT * 0.48,
-      GAME_WIDTH * 0.62
+      GAME_HEIGHT * 0.5,
+      GAME_WIDTH * 0.58
     );
-    archGrad.addColorStop(0, "rgba(42, 52, 78, 0.28)");
-    archGrad.addColorStop(1, "rgba(8, 10, 16, 0)");
-    ctx.fillStyle = archGrad;
+    hazeGrad.addColorStop(0, "rgba(56, 98, 128, 0.24)");
+    hazeGrad.addColorStop(0.6, "rgba(38, 42, 76, 0.16)");
+    hazeGrad.addColorStop(1, "rgba(8, 10, 16, 0)");
+    ctx.fillStyle = hazeGrad;
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   }
 
   function drawFarPillars() {
-    ctx.fillStyle = "#161b29";
     for (const pillar of game.farPillars) {
+      const grad = ctx.createLinearGradient(pillar.x - pillar.width, 0, pillar.x + pillar.width, 0);
+      grad.addColorStop(0, "#101624");
+      grad.addColorStop(0.5, "#1b2438");
+      grad.addColorStop(1, "#0f1421");
+      ctx.fillStyle = grad;
+
       ctx.beginPath();
       ctx.moveTo(pillar.x - pillar.width * 0.55, 0);
       ctx.lineTo(pillar.x + pillar.width * 0.55, 0);
@@ -202,9 +400,138 @@
     }
   }
 
+  function drawAncientArch() {
+    const cx = GAME_WIDTH * 0.5;
+    const baseY = GAME_HEIGHT - 74;
+
+    ctx.save();
+    // Outer stone archway
+    ctx.fillStyle = "#161d2e";
+    ctx.beginPath();
+    ctx.moveTo(cx - 110, baseY);
+    ctx.lineTo(cx - 110, baseY - 110);
+    ctx.arc(cx, baseY - 110, 110, Math.PI, 0, false);
+    ctx.lineTo(cx + 110, baseY);
+    ctx.lineTo(cx + 76, baseY);
+    ctx.lineTo(cx + 76, baseY - 110);
+    ctx.arc(cx, baseY - 110, 76, 0, Math.PI, true);
+    ctx.lineTo(cx - 76, baseY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(110, 145, 190, 0.2)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Faint glowing rune dots along the arch
+    const runePulse = 0.45 + Math.sin(game.time * 2.1) * 0.25;
+    ctx.fillStyle = `rgba(94, 232, 224, ${runePulse})`;
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI + (Math.PI / 6) * (i + 1);
+      const rx = cx + Math.cos(a) * 93;
+      const ry = baseY - 110 + Math.sin(a) * 93;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawVines() {
+    ctx.save();
+    ctx.strokeStyle = "#1e3a38";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+
+    for (const v of game.vines) {
+      const sway = Math.sin(game.time * 1.1 + v.phase) * 7;
+      ctx.beginPath();
+      ctx.moveTo(v.x, v.y);
+      ctx.quadraticCurveTo(v.x + sway, v.y + v.len * 0.5, v.x + sway * 1.4, v.y + v.len);
+      ctx.stroke();
+
+      // Tiny leaves
+      ctx.fillStyle = "#2b5b52";
+      for (let i = 1; i <= 3; i++) {
+        const t = i * 0.28;
+        const lx = v.x + sway * t * 1.2;
+        const ly = v.y + v.len * t;
+        ctx.beginPath();
+        ctx.ellipse(lx + (i % 2 === 0 ? 5 : -5), ly, 5, 2.2, i % 2 === 0 ? 0.5 : -0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawStalactites() {
+    for (const s of game.stalactites) {
+      const grad = ctx.createLinearGradient(s.x - s.width * 0.5, s.y, s.x + s.width * 0.5, s.y);
+      grad.addColorStop(0, "#121724");
+      grad.addColorStop(0.45, "#252f46");
+      grad.addColorStop(1, "#0d111b");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(s.x - s.width * 0.5, s.y);
+      ctx.lineTo(s.x + s.width * 0.5, s.y);
+      ctx.lineTo(s.x + s.width * 0.14, s.y + s.length * 0.65);
+      ctx.lineTo(s.x, s.y + s.length);
+      ctx.lineTo(s.x - s.width * 0.18, s.y + s.length * 0.6);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawStalagmites() {
+    for (const s of game.stalagmites) {
+      const grad = ctx.createLinearGradient(s.x - s.width * 0.5, s.y, s.x + s.width * 0.5, s.y);
+      grad.addColorStop(0, "#121724");
+      grad.addColorStop(0.5, "#27324a");
+      grad.addColorStop(1, "#0c1019");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(s.x - s.width * 0.5, s.y + 10);
+      ctx.lineTo(s.x - s.width * 0.18, s.y - s.height * 0.55);
+      ctx.lineTo(s.x, s.y - s.height);
+      ctx.lineTo(s.x + s.width * 0.2, s.y - s.height * 0.5);
+      ctx.lineTo(s.x + s.width * 0.5, s.y + 10);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawWaterPool() {
+    const px = 536;
+    const py = GAME_HEIGHT - 74;
+
+    const poolGrad = ctx.createRadialGradient(px, py, 10, px, py, 118);
+    poolGrad.addColorStop(0, "rgba(76, 178, 198, 0.35)");
+    poolGrad.addColorStop(0.65, "rgba(28, 72, 98, 0.45)");
+    poolGrad.addColorStop(1, "rgba(12, 22, 34, 0)");
+
+    ctx.fillStyle = poolGrad;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 116, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expanding water ripples
+    ctx.strokeStyle = "rgba(120, 225, 240, 0.55)";
+    ctx.lineWidth = 1.5;
+    for (const r of game.ripples) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, r.alpha);
+      ctx.beginPath();
+      ctx.ellipse(r.x, r.y, r.radius, r.radius * 0.24, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawCaveShell() {
     // Ceiling rock mass
-    ctx.fillStyle = "#0b0d14";
+    ctx.fillStyle = "#0b0f18";
     ctx.beginPath();
     ctx.moveTo(0, 0);
     for (const pt of game.ceilingPoints) {
@@ -214,8 +541,19 @@
     ctx.closePath();
     ctx.fill();
 
+    // Outer ceiling strata shadow
+    ctx.fillStyle = "#07090f";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (const pt of game.ceilingInnerPoints) {
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.lineTo(GAME_WIDTH, 0);
+    ctx.closePath();
+    ctx.fill();
+
     // Subtle ceiling rim highlight
-    ctx.strokeStyle = "#22293b";
+    ctx.strokeStyle = "#26314a";
     ctx.lineWidth = 2;
     ctx.beginPath();
     game.ceilingPoints.forEach((pt, idx) => {
@@ -225,7 +563,7 @@
     ctx.stroke();
 
     // Floor rock mass
-    ctx.fillStyle = "#0b0d14";
+    ctx.fillStyle = "#0f1420";
     ctx.beginPath();
     ctx.moveTo(0, GAME_HEIGHT);
     for (const pt of game.floorPoints) {
@@ -235,8 +573,19 @@
     ctx.closePath();
     ctx.fill();
 
+    // Lower floor strata shadow
+    ctx.fillStyle = "#07090f";
+    ctx.beginPath();
+    ctx.moveTo(0, GAME_HEIGHT);
+    for (const pt of game.floorInnerPoints) {
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.lineTo(GAME_WIDTH, GAME_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
     // Subtle floor rim highlight
-    ctx.strokeStyle = "#2b344a";
+    ctx.strokeStyle = "#31405e";
     ctx.lineWidth = 2;
     ctx.beginPath();
     game.floorPoints.forEach((pt, idx) => {
@@ -244,6 +593,130 @@
       else ctx.lineTo(pt.x, pt.y);
     });
     ctx.stroke();
+  }
+
+  function drawSideWalls() {
+    ctx.fillStyle = "#0a0d16";
+    ctx.strokeStyle = "#28334b";
+    ctx.lineWidth = 2;
+
+    // Left wall
+    ctx.beginPath();
+    game.leftWallPoints.forEach((pt, idx) => {
+      if (idx === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Right wall
+    ctx.beginPath();
+    game.rightWallPoints.forEach((pt, idx) => {
+      if (idx === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  function drawCrystals() {
+    const pulse = 0.88 + Math.sin(game.time * 2.4) * 0.12;
+
+    for (const cluster of game.crystals) {
+      // Soft radial glow halo
+      const glow = ctx.createRadialGradient(cluster.x, cluster.y - 12, 4, cluster.x, cluster.y - 12, 74 * pulse);
+      glow.addColorStop(0, cluster.glow);
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cluster.x, cluster.y - 12, 74 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Faceted crystal shards
+      for (const shard of cluster.shards) {
+        ctx.save();
+        ctx.translate(cluster.x, cluster.y);
+        ctx.rotate(shard.angle);
+
+        ctx.fillStyle = cluster.color;
+        ctx.beginPath();
+        ctx.moveTo(-shard.w * 0.5, 0);
+        ctx.lineTo(-shard.w * 0.35, -shard.len * 0.72);
+        ctx.lineTo(0, -shard.len);
+        ctx.lineTo(shard.w * 0.35, -shard.len * 0.72);
+        ctx.lineTo(shard.w * 0.5, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Bright inner facet highlight
+        ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
+        ctx.beginPath();
+        ctx.moveTo(-shard.w * 0.1, -2);
+        ctx.lineTo(-shard.w * 0.2, -shard.len * 0.7);
+        ctx.lineTo(0, -shard.len);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawStones() {
+    for (const st of game.stones) {
+      // Base shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(st.x, st.y + st.ry * 0.65, st.rx * 1.05, st.ry * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stone body
+      const grad = ctx.createLinearGradient(st.x, st.y - st.ry, st.x, st.y + st.ry);
+      grad.addColorStop(0, "#3a4663");
+      grad.addColorStop(1, "#181f30");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(st.x, st.y, st.rx, st.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rim highlight
+      ctx.strokeStyle = "rgba(130, 155, 200, 0.25)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(st.x, st.y - 1, st.rx * 0.9, st.ry * 0.8, 0, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    }
+  }
+
+  function drawMushrooms() {
+    for (const m of game.mushrooms) {
+      // Stem
+      ctx.strokeStyle = "#8a99b5";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(m.x, m.y - m.h);
+      ctx.stroke();
+
+      // Glowing cap
+      ctx.fillStyle = m.color;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y - m.h, m.r, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawWaterDrops() {
+    ctx.fillStyle = "rgba(155, 232, 245, 0.8)";
+    for (const drop of game.waterDrops) {
+      if (drop.delay > 0) continue;
+      ctx.beginPath();
+      ctx.ellipse(drop.x, drop.y, 2, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawPlayer() {
@@ -288,7 +761,7 @@
 
   function drawMotes() {
     for (const mote of game.motes) {
-      ctx.fillStyle = `rgba(245, 200, 115, ${mote.alpha})`;
+      ctx.fillStyle = `rgba(${mote.color}, ${mote.alpha})`;
       ctx.beginPath();
       ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
       ctx.fill();
