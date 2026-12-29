@@ -123,6 +123,40 @@ body {
   color: var(--text-muted);
 }
 
+.audio-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: #141926;
+  border: 1px solid #2b344b;
+  border-radius: 8px;
+}
+
+.mute-btn {
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #e6e9f2;
+  background: #1f273b;
+  border: 1px solid #35415e;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mute-btn.muted {
+  color: #8b93a8;
+  background: #121622;
+}
+
+.volume-slider {
+  width: 68px;
+  accent-color: var(--lantern-amber);
+  cursor: pointer;
+}
+
 kbd {
   display: inline-block;
   padding: 2px 6px;

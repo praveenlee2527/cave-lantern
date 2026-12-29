@@ -19,6 +19,9 @@
   const finalCrystals = document.getElementById("finalCrystals");
   const restartBtn = document.getElementById("restartBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const volumeSlider = document.getElementById("volumeSlider");
+  const sfx = window.CaveAudio;
 
   const GAME_WIDTH = canvas.width;
   const GAME_HEIGHT = canvas.height;
@@ -46,6 +49,7 @@
       vy: 0,
       facing: 1,
       walkCycle: 0,
+      stepTimer: 0,
       animBlend: 0,
       blinkTimer: 2.8,
       isBlinking: false,
@@ -101,6 +105,7 @@
   // --- Input Setup ---
   function setupInput() {
     window.addEventListener("keydown", (event) => {
+      if (sfx) sfx.unlock();
       const key = event.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
         event.preventDefault();
@@ -109,6 +114,7 @@
         if (game.player.fuel > 0) {
           game.player.lanternActive = !game.player.lanternActive;
           game.tutorial.toggledLantern = true;
+          if (sfx) sfx.playLanternToggle(game.player.lanternActive);
         }
       }
       if (key === "r" && (game.player.fuel <= 0 || game.levelComplete)) {
@@ -130,6 +136,21 @@
     }
     if (nextLevelBtn) {
       nextLevelBtn.addEventListener("click", goToNextLevel);
+    }
+    if (muteBtn && sfx) {
+      muteBtn.addEventListener("click", () => {
+        sfx.unlock();
+        const isMuted = sfx.toggleMute();
+        muteBtn.textContent = isMuted ? "Muted" : "Audio On";
+        muteBtn.classList.toggle("muted", isMuted);
+        muteBtn.setAttribute("aria-pressed", String(isMuted));
+      });
+    }
+    if (volumeSlider && sfx) {
+      volumeSlider.addEventListener("input", () => {
+        sfx.unlock();
+        sfx.setVolume(Number(volumeSlider.value) / 100);
+      });
     }
   }
 
@@ -723,6 +744,7 @@
         if (item.type === "crystal") {
           game.score += item.value;
           game.tutorial.collectedCrystal = true;
+          if (sfx) sfx.playCrystal();
           if (scoreText) scoreText.textContent = String(game.score);
           game.collectPopups.push({
             x: item.x,
@@ -734,6 +756,7 @@
         } else {
           p.fuel = Math.min(p.maxFuel, p.fuel + item.value);
           game.tutorial.collectedFuel = true;
+          if (sfx) sfx.playFuel();
           if (!p.lanternActive && p.fuel > 0) {
             p.lanternActive = true;
           }
@@ -934,6 +957,13 @@
 
     if (p.isMoving) {
       p.walkCycle += dt * (5 + speedRatio * 7.5);
+      p.stepTimer -= dt;
+      if (p.stepTimer <= 0) {
+        p.stepTimer = 0.28 + (1 - speedRatio) * 0.12;
+        if (sfx) sfx.playFootstep();
+      }
+    } else {
+      p.stepTimer = 0;
     }
 
     // Lantern pendulum swing responsive to movement
