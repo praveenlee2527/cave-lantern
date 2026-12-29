@@ -8,6 +8,8 @@
   const statusText = document.getElementById("statusText");
   const lanternBadge = document.getElementById("lanternBadge");
   const scoreText = document.getElementById("scoreText");
+  const timerText = document.getElementById("timerText");
+  const levelText = document.getElementById("levelText");
 
   const GAME_WIDTH = canvas.width;
   const GAME_HEIGHT = canvas.height;
@@ -66,6 +68,8 @@
     ripples: [],
     obstacles: [],
     score: 0,
+    level: 1,
+    elapsedTime: 0,
     pickups: [],
     collectPopups: [],
   };
@@ -308,12 +312,26 @@
   // --- Update ---
   function update(dt) {
     game.time += dt;
+    game.elapsedTime += dt;
 
+    updateHudTimer();
     updatePlayer(dt);
     updateLanternFuel(dt);
     updatePickups(dt);
     updateMotes(dt);
     updateWater(dt);
+  }
+
+  function updateHudTimer() {
+    if (timerText) {
+      const totalSeconds = Math.floor(game.elapsedTime);
+      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const secs = String(totalSeconds % 60).padStart(2, "0");
+      timerText.textContent = `${mins}:${secs}`;
+    }
+    if (levelText) {
+      levelText.textContent = String(game.level);
+    }
   }
 
   function updatePickups(dt) {

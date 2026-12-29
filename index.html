@@ -9,10 +9,23 @@
 <body>
   <main class="game-shell">
     <header class="game-header">
-      <h1>Cave Lantern</h1>
-      <div class="header-right">
-        <span class="score-pill" aria-label="Score">Score: <strong id="scoreText">0</strong></span>
-        <p class="subtitle">Move with <kbd>WASD</kbd> / <kbd>Arrows</kbd> · Toggle lantern with <kbd>L</kbd></p>
+      <div class="title-group">
+        <h1>Cave Lantern</h1>
+        <p class="subtitle">Move <kbd>WASD</kbd> / <kbd>Arrows</kbd> · Lantern <kbd>L</kbd></p>
+      </div>
+      <div class="hud-stats" aria-label="Game stats">
+        <div class="stat-pill level-pill">
+          <span class="stat-label">Level</span>
+          <strong id="levelText">1</strong>
+        </div>
+        <div class="stat-pill timer-pill">
+          <span class="stat-label">Time</span>
+          <strong id="timerText">00:00</strong>
+        </div>
+        <div class="stat-pill score-pill">
+          <span class="stat-label">Score</span>
+          <strong id="scoreText">0</strong>
+        </div>
       </div>
     </header>
 
