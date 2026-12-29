@@ -24,6 +24,10 @@
       vy: 0,
       facing: 1,
       walkCycle: 0,
+      animBlend: 0,
+      blinkTimer: 2.8,
+      isBlinking: false,
+      lanternSwing: 0,
       isMoving: false,
       lanternRadius: 195,
     },
@@ -350,11 +354,30 @@
       if (p.vy > 0) p.vy = 0;
     }
 
-    // Walking animation cycle
+    // Smooth idle <-> walk animation state
     const currentSpeed = Math.hypot(p.vx, p.vy);
-    p.isMoving = currentSpeed > 12;
+    const speedRatio = Math.min(1, currentSpeed / p.maxSpeed);
+    p.isMoving = currentSpeed > 10;
+
+    const targetBlend = p.isMoving ? speedRatio : 0;
+    p.animBlend += (targetBlend - p.animBlend) * Math.min(1, dt * 10);
+
     if (p.isMoving) {
-      p.walkCycle += dt * (4 + (currentSpeed / p.maxSpeed) * 7);
+      p.walkCycle += dt * (5 + speedRatio * 7.5);
+    }
+
+    // Lantern pendulum swing responsive to movement
+    const targetSwing = Math.max(-7, Math.min(7, -p.vx * 0.028));
+    p.lanternSwing += (targetSwing - p.lanternSwing) * Math.min(1, dt * 8);
+
+    // Subtle idle eye blink timer
+    p.blinkTimer -= dt;
+    if (p.isBlinking && p.blinkTimer <= 0) {
+      p.isBlinking = false;
+      p.blinkTimer = 2.4 + Math.random() * 2.6;
+    } else if (!p.isBlinking && p.blinkTimer <= 0) {
+      p.isBlinking = true;
+      p.blinkTimer = 0.13;
     }
   }
 
@@ -792,16 +815,31 @@
 
   function drawPlayer() {
     const p = game.player;
-    const moveBob = p.isMoving ? Math.abs(Math.sin(p.walkCycle)) * -3.5 : Math.sin(game.time * 3.2) * 1.4;
-    const stride = p.isMoving ? Math.sin(p.walkCycle) * 5.5 : 0;
-    const sway = Math.max(-5, Math.min(5, -p.vx * 0.025));
-    const lanternX = p.x + p.facing * 20;
-    const lanternY = p.y - 2 + moveBob;
+    const blend = p.animBlend;
 
-    // Ground shadow
+    // Blended idle breathing and walking bob
+    const idleBreath = Math.sin(game.time * 2.6) * 1.6;
+    const walkBob = Math.abs(Math.sin(p.walkCycle)) * -3.8;
+    const bob = idleBreath * (1 - blend) + walkBob * blend;
+
+    const stride = Math.sin(p.walkCycle) * 6.5 * blend;
+    const footLiftA = Math.max(0, Math.cos(p.walkCycle)) * 2.5 * blend;
+    const footLiftB = Math.max(0, -Math.cos(p.walkCycle)) * 2.5 * blend;
+
+    const lean = (p.vx / p.maxSpeed) * 0.12;
+    const scarfSway =
+      Math.sin(game.time * 3.1) * 2.2 * (1 - blend) +
+      Math.sin(p.walkCycle * 2) * 2.5 * blend -
+      p.vx * 0.028;
+
+    const lanternX = p.x + p.facing * 20 + p.lanternSwing * 0.55;
+    const lanternY = p.y - 2 + bob + Math.sin(game.time * 2.4) * 1.1 * (1 - blend);
+
+    // Ground shadow scales subtly with bob height
+    const shadowScale = 1 - Math.abs(bob) * 0.025;
     ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y + p.radius + 5, p.radius * 0.95, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y + p.radius + 5, p.radius * 0.95 * shadowScale, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Explorer boots / legs
@@ -809,75 +847,87 @@
     ctx.lineWidth = 5;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(p.x - 4, p.y + 8 + moveBob);
-    ctx.lineTo(p.x - 4 + stride, p.y + 18);
-    ctx.moveTo(p.x + 4, p.y + 8 + moveBob);
-    ctx.lineTo(p.x + 4 - stride, p.y + 18);
+    ctx.moveTo(p.x - 4, p.y + 8 + bob);
+    ctx.lineTo(p.x - 4 + stride, p.y + 18 - footLiftA);
+    ctx.moveTo(p.x + 4, p.y + 8 + bob);
+    ctx.lineTo(p.x + 4 - stride, p.y + 18 - footLiftB);
     ctx.stroke();
+
+    // Upper body with subtle lean in movement direction
+    ctx.save();
+    ctx.translate(p.x, p.y + 8 + bob);
+    ctx.rotate(lean);
+    ctx.translate(-p.x, -(p.y + 8 + bob));
 
     // Backpack behind player
     ctx.fillStyle = "#5c4030";
     ctx.beginPath();
-    ctx.roundRect(p.x - p.facing * 14 - 5, p.y - 10 + moveBob, 10, 18, 4);
+    ctx.roundRect(p.x - p.facing * 14 - 5, p.y - 10 + bob, 10, 18, 4);
     ctx.fill();
 
-    // Flowing scarf trailing slightly with velocity
+    // Flowing scarf trailing smoothly
     ctx.strokeStyle = "#c8553d";
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(p.x - p.facing * 4, p.y - 10 + moveBob);
+    ctx.moveTo(p.x - p.facing * 4, p.y - 10 + bob);
     ctx.quadraticCurveTo(
-      p.x - p.facing * 12 + sway,
-      p.y - 6 + moveBob,
-      p.x - p.facing * 18 + sway * 1.6,
-      p.y + 1 + moveBob
+      p.x - p.facing * 12 + scarfSway,
+      p.y - 6 + bob,
+      p.x - p.facing * 19 + scarfSway * 1.5,
+      p.y + 1 + bob
     );
     ctx.stroke();
 
     // Coat / cloak body
     ctx.fillStyle = "#2d3b54";
     ctx.beginPath();
-    ctx.roundRect(p.x - 11, p.y - 12 + moveBob, 22, 24, 8);
+    ctx.roundRect(p.x - 11, p.y - 12 + bob, 22, 24, 8);
     ctx.fill();
 
     // Warm rim highlight facing the lantern
-    ctx.strokeStyle = "rgba(255, 204, 112, 0.35)";
+    ctx.strokeStyle = "rgba(255, 204, 112, 0.38)";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(p.x + p.facing * 10, p.y - 9 + moveBob);
-    ctx.lineTo(p.x + p.facing * 10, p.y + 8 + moveBob);
+    ctx.moveTo(p.x + p.facing * 10, p.y - 9 + bob);
+    ctx.lineTo(p.x + p.facing * 10, p.y + 8 + bob);
     ctx.stroke();
 
     // Head
     ctx.fillStyle = "#e0c2a8";
     ctx.beginPath();
-    ctx.arc(p.x, p.y - 18 + moveBob, 8.5, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y - 18 + bob, 8.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Eye facing movement direction
+    // Eye facing movement direction (with natural idle blink)
     ctx.fillStyle = "#182030";
-    ctx.beginPath();
-    ctx.arc(p.x + p.facing * 3.5, p.y - 18.5 + moveBob, 1.5, 0, Math.PI * 2);
-    ctx.fill();
+    if (p.isBlinking) {
+      ctx.fillRect(p.x + p.facing * 2.2, p.y - 18.8 + bob, 3, 1.2);
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x + p.facing * 3.5, p.y - 18.5 + bob, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Explorer hat / hood
     ctx.fillStyle = "#3f4f6e";
     ctx.beginPath();
-    ctx.arc(p.x, p.y - 20 + moveBob, 9.5, Math.PI, 0, false);
+    ctx.arc(p.x, p.y - 20 + bob, 9.5, Math.PI, 0, false);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = "#2b364d";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(p.x - 12, p.y - 20 + moveBob);
-    ctx.lineTo(p.x + 12, p.y - 20 + moveBob);
+    ctx.moveTo(p.x - 12, p.y - 20 + bob);
+    ctx.lineTo(p.x + 12, p.y - 20 + bob);
     ctx.stroke();
+
+    ctx.restore();
 
     // Lantern arm
     ctx.strokeStyle = "#4b5d7e";
     ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.moveTo(p.x + p.facing * 6, p.y - 4 + moveBob);
+    ctx.moveTo(p.x + p.facing * 6, p.y - 4 + bob);
     ctx.lineTo(lanternX, lanternY - 7);
     ctx.stroke();
 
