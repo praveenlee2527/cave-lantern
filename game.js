@@ -11,10 +11,14 @@
   const timerText = document.getElementById("timerText");
   const levelText = document.getElementById("levelText");
   const levelOverlay = document.getElementById("levelOverlay");
+  const overlayCard = document.getElementById("overlayCard");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlaySubtitle = document.getElementById("overlaySubtitle");
   const finalScore = document.getElementById("finalScore");
   const finalTime = document.getElementById("finalTime");
   const finalCrystals = document.getElementById("finalCrystals");
   const restartBtn = document.getElementById("restartBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
 
   const GAME_WIDTH = canvas.width;
   const GAME_HEIGHT = canvas.height;
@@ -74,6 +78,8 @@
     obstacles: [],
     score: 0,
     level: 1,
+    maxLevel: 2,
+    gameState: "playing", // "playing" | "won" | "lost"
     levelComplete: false,
     elapsedTime: 0,
     pickups: [],
@@ -117,12 +123,117 @@
     if (restartBtn) {
       restartBtn.addEventListener("click", resetLevel);
     }
+    if (nextLevelBtn) {
+      nextLevelBtn.addEventListener("click", goToNextLevel);
+    }
   }
 
-  function resetLevel() {
+  function showEndOverlay(mode) {
+    game.gameState = mode;
+    game.levelComplete = true;
+    game.player.vx = 0;
+    game.player.vy = 0;
+
+    const totalCrystals = game.pickups.filter((i) => i.type === "crystal").length;
+    const gotCrystals = game.pickups.filter((i) => i.type === "crystal" && i.collected).length;
+    const totalSeconds = Math.floor(game.elapsedTime);
+    const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+    const secs = String(totalSeconds % 60).padStart(2, "0");
+
+    if (finalScore) finalScore.textContent = String(game.score);
+    if (finalTime) finalTime.textContent = `${mins}:${secs}`;
+    if (finalCrystals) finalCrystals.textContent = `${gotCrystals}/${totalCrystals}`;
+
+    if (mode === "won") {
+      if (overlayCard) overlayCard.classList.remove("lose");
+      const hasNext = game.level < game.maxLevel;
+      if (overlayTitle) {
+        overlayTitle.textContent = hasNext
+          ? `Level ${game.level} Complete!`
+          : "Cave Escaped!";
+      }
+      if (overlaySubtitle) {
+        overlaySubtitle.textContent = hasNext
+          ? "You reached the exit! Ready for a deeper cavern?"
+          : "Congratulations! You conquered every cavern level.";
+      }
+      if (nextLevelBtn) {
+        nextLevelBtn.classList.toggle("hidden", !hasNext);
+      }
+    } else {
+      if (overlayCard) overlayCard.classList.add("lose");
+      if (overlayTitle) overlayTitle.textContent = "Out of Fuel!";
+      if (overlaySubtitle) {
+        overlaySubtitle.textContent = "Darkness swallowed the cavern. Try conserving fuel with L.";
+      }
+      if (nextLevelBtn) {
+        nextLevelBtn.classList.add("hidden");
+      }
+    }
+
+    if (levelOverlay) levelOverlay.classList.remove("hidden");
+  }
+
+  function goToNextLevel() {
+    if (game.level < game.maxLevel) {
+      game.level += 1;
+    } else {
+      game.level = 1;
+    }
+    loadLevel(game.level);
+  }
+
+  function loadLevel(levelNum) {
+    game.level = levelNum;
+    game.gameState = "playing";
     game.levelComplete = false;
-    game.score = 0;
     game.elapsedTime = 0;
+
+    if (levelNum === 1) {
+      game.player.fuelDrainRate = 3.2;
+      game.obstacles = [
+        { type: "pillar", x: 290, y: 270, radius: 28, height: 64 },
+        { type: "pillar", x: 675, y: 262, radius: 30, height: 68 },
+        { type: "rock", x: 215, y: 365, radius: 24 },
+        { type: "rock", x: 485, y: 215, radius: 22 },
+        { type: "rock", x: 745, y: 360, radius: 26 },
+        { type: "boulder", x: 580, y: 382, radius: 20 },
+      ];
+      game.pickups = [
+        { type: "crystal", x: 165, y: 215, radius: 13, value: 100, collected: false, phase: 0.2, color: "#4de2e6" },
+        { type: "crystal", x: 385, y: 185, radius: 13, value: 100, collected: false, phase: 1.4, color: "#9a7cff" },
+        { type: "crystal", x: 590, y: 205, radius: 13, value: 100, collected: false, phase: 2.6, color: "#4de2e6" },
+        { type: "crystal", x: 805, y: 225, radius: 13, value: 100, collected: false, phase: 3.1, color: "#9a7cff" },
+        { type: "crystal", x: 365, y: 392, radius: 13, value: 100, collected: false, phase: 0.9, color: "#4de2e6" },
+        { type: "crystal", x: 655, y: 398, radius: 13, value: 100, collected: false, phase: 2.1, color: "#9a7cff" },
+        { type: "fuel", x: 245, y: 300, radius: 13, value: 35, collected: false, phase: 0.5 },
+        { type: "fuel", x: 730, y: 295, radius: 13, value: 35, collected: false, phase: 1.8 },
+        { type: "fuel", x: 485, y: 396, radius: 13, value: 35, collected: false, phase: 3.0 },
+      ];
+    } else {
+      // Level 2: Deeper Cavern — slightly faster fuel drain & tighter obstacle maze
+      game.player.fuelDrainRate = 4.5;
+      game.obstacles = [
+        { type: "pillar", x: 265, y: 220, radius: 30, height: 68 },
+        { type: "pillar", x: 265, y: 372, radius: 26, height: 58 },
+        { type: "pillar", x: 490, y: 295, radius: 32, height: 70 },
+        { type: "pillar", x: 705, y: 228, radius: 28, height: 64 },
+        { type: "rock", x: 390, y: 195, radius: 24 },
+        { type: "rock", x: 605, y: 382, radius: 26 },
+        { type: "boulder", x: 725, y: 368, radius: 22 },
+      ];
+      game.pickups = [
+        { type: "crystal", x: 185, y: 195, radius: 13, value: 150, collected: false, phase: 0.4, color: "#9a7cff" },
+        { type: "crystal", x: 360, y: 305, radius: 13, value: 150, collected: false, phase: 1.2, color: "#4de2e6" },
+        { type: "crystal", x: 490, y: 195, radius: 13, value: 150, collected: false, phase: 2.0, color: "#9a7cff" },
+        { type: "crystal", x: 605, y: 270, radius: 13, value: 150, collected: false, phase: 2.8, color: "#4de2e6" },
+        { type: "crystal", x: 475, y: 398, radius: 13, value: 150, collected: false, phase: 0.7, color: "#9a7cff" },
+        { type: "crystal", x: 800, y: 210, radius: 13, value: 150, collected: false, phase: 1.9, color: "#4de2e6" },
+        { type: "fuel", x: 340, y: 395, radius: 13, value: 30, collected: false, phase: 0.3 },
+        { type: "fuel", x: 610, y: 198, radius: 13, value: 30, collected: false, phase: 1.6 },
+      ];
+    }
+
     game.player.x = 148;
     game.player.y = 300;
     game.player.vx = 0;
@@ -131,18 +242,23 @@
     game.player.fuel = game.player.maxFuel;
     game.player.lanternActive = true;
     game.player.lanternRadius = game.player.baseLanternRadius;
-    game.tutorial = {
-      moved: false,
-      toggledLantern: false,
-      collectedCrystal: false,
-      collectedFuel: false,
-    };
-    for (const item of game.pickups) {
-      item.collected = false;
-    }
     game.collectPopups = [];
-    if (scoreText) scoreText.textContent = "0";
+    if (levelText) levelText.textContent = String(game.level);
     if (levelOverlay) levelOverlay.classList.add("hidden");
+  }
+
+  function resetLevel() {
+    if (game.gameState === "lost" || game.level === 1) {
+      game.score = 0;
+      if (scoreText) scoreText.textContent = "0";
+    }
+    game.tutorial = {
+      moved: game.level > 1,
+      toggledLantern: game.level > 1,
+      collectedCrystal: game.level > 1,
+      collectedFuel: game.level > 1,
+    };
+    loadLevel(game.level);
   }
 
   // --- Procedural Cave Geometry ---
@@ -371,19 +487,7 @@
     const p = game.player;
     const dist = Math.hypot(p.x - game.exit.x, p.y - game.exit.y);
     if (dist < p.radius + game.exit.radius) {
-      game.levelComplete = true;
-      p.vx = 0;
-      p.vy = 0;
-      const totalCrystals = game.pickups.filter((i) => i.type === "crystal").length;
-      const gotCrystals = game.pickups.filter((i) => i.type === "crystal" && i.collected).length;
-      const totalSeconds = Math.floor(game.elapsedTime);
-      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
-      const secs = String(totalSeconds % 60).padStart(2, "0");
-
-      if (finalScore) finalScore.textContent = String(game.score);
-      if (finalTime) finalTime.textContent = `${mins}:${secs}`;
-      if (finalCrystals) finalCrystals.textContent = `${gotCrystals}/${totalCrystals}`;
-      if (levelOverlay) levelOverlay.classList.remove("hidden");
+      showEndOverlay("won");
     }
   }
 
@@ -452,6 +556,7 @@
       p.fuel = Math.max(0, p.fuel - p.fuelDrainRate * dt);
       if (p.fuel <= 0) {
         p.lanternActive = false;
+        showEndOverlay("lost");
       }
     }
 

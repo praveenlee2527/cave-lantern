@@ -214,6 +214,42 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+.overlay-card.lose {
+  border-color: rgba(235, 95, 78, 0.55);
+}
+
+.overlay-card.lose h2 {
+  color: #ff8c7a;
+}
+
+.overlay-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn-secondary {
+  padding: 10px 20px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-main);
+  background: #1b2234;
+  border: 1px solid #35415e;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.btn-secondary:hover {
+  background: #252e46;
+  transform: translateY(-1px);
+}
+
+.restart-btn.hidden {
+  display: none;
+}
+
 .restart-btn {
   padding: 10px 22px;
   font-size: 0.92rem;
