@@ -86,6 +86,8 @@
     collectPopups: [],
     movingRocks: [],
     darknessZones: [],
+    creatures: [],
+    hazardZones: [],
     hazardCooldown: 0,
     exit: { x: 830, y: 295, radius: 28 },
     tutorial: {
@@ -197,6 +199,8 @@
       game.player.baseLanternRadius = 195;
       game.movingRocks = [];
       game.darknessZones = [];
+      game.creatures = [];
+      game.hazardZones = [];
       game.obstacles = [
         { type: "pillar", x: 290, y: 270, radius: 28, height: 64 },
         { type: "pillar", x: 675, y: 262, radius: 30, height: 68 },
@@ -289,6 +293,47 @@
       game.darknessZones = [
         { x: 332, y: 205, radius: 68 },
         { x: 595, y: 300, radius: 74 },
+      ];
+      // Simple patrolling cave creatures (glowing-eyed cave bats)
+      game.creatures = [
+        {
+          x: 205,
+          y: 265,
+          baseX: 205,
+          baseY: 265,
+          ampX: 38,
+          ampY: 22,
+          speed: 2.0,
+          phase: 0,
+          radius: 13,
+        },
+        {
+          x: 508,
+          y: 195,
+          baseX: 508,
+          baseY: 195,
+          ampX: 48,
+          ampY: 16,
+          speed: 2.3,
+          phase: 1.5,
+          radius: 13,
+        },
+        {
+          x: 760,
+          y: 295,
+          baseX: 760,
+          baseY: 295,
+          ampX: 28,
+          ampY: 42,
+          speed: 2.5,
+          phase: 2.8,
+          radius: 13,
+        },
+      ];
+      // Dangerous environmental zones (pulsing toxic spore pools)
+      game.hazardZones = [
+        { x: 365, y: 392, radius: 34, phase: 0.3 },
+        { x: 642, y: 210, radius: 36, phase: 1.8 },
       ];
     }
 
@@ -590,6 +635,58 @@
             p.lanternActive = false;
             showEndOverlay("lost");
           }
+        }
+      }
+    }
+
+    // Update & collide with patrolling cave creatures
+    for (const c of game.creatures) {
+      c.x = c.baseX + Math.sin(game.time * c.speed + c.phase) * c.ampX;
+      c.y = c.baseY + Math.cos(game.time * c.speed * 1.4 + c.phase) * c.ampY;
+
+      const dx = p.x - c.x;
+      const dy = p.y - c.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < p.radius + c.radius && game.hazardCooldown <= 0) {
+        game.hazardCooldown = 0.85;
+        const nx = dist === 0 ? 1 : dx / dist;
+        const ny = dist === 0 ? 0 : dy / dist;
+        p.vx = nx * 220;
+        p.vy = ny * 220;
+        const fuelLoss = 10;
+        p.fuel = Math.max(0, p.fuel - fuelLoss);
+        game.collectPopups.push({
+          x: p.x,
+          y: p.y - 24,
+          text: `-${fuelLoss}% FUEL`,
+          color: "#ff9070",
+          life: 0.85,
+        });
+        if (p.fuel <= 0) {
+          p.lanternActive = false;
+          showEndOverlay("lost");
+        }
+      }
+    }
+
+    // Dangerous toxic spore zones: slow fuel drain & warning feedback
+    for (const hz of game.hazardZones) {
+      const dist = Math.hypot(p.x - hz.x, p.y - hz.y);
+      if (dist < hz.radius + p.radius * 0.4) {
+        p.fuel = Math.max(0, p.fuel - 9 * dt);
+        if (game.hazardCooldown <= 0) {
+          game.hazardCooldown = 0.6;
+          game.collectPopups.push({
+            x: p.x,
+            y: p.y - 26,
+            text: "HAZARD!",
+            color: "#b7ff5e",
+            life: 0.65,
+          });
+        }
+        if (p.fuel <= 0) {
+          p.lanternActive = false;
+          showEndOverlay("lost");
         }
       }
     }
@@ -1044,6 +1141,28 @@
   }
 
   function drawEntitiesSorted() {
+    // Draw pulsing dangerous spore zones on the cave floor
+    for (const hz of game.hazardZones) {
+      const pulse = 0.9 + Math.sin(game.time * 3.5 + hz.phase) * 0.1;
+      const grad = ctx.createRadialGradient(hz.x, hz.y, 4, hz.x, hz.y, hz.radius * pulse);
+      grad.addColorStop(0, "rgba(165, 245, 78, 0.38)");
+      grad.addColorStop(0.65, "rgba(92, 168, 42, 0.22)");
+      grad.addColorStop(1, "rgba(40, 80, 20, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(hz.x, hz.y, hz.radius * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(185, 255, 100, 0.5)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.arc(hz.x, hz.y, hz.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Draw patrol tracks behind moving rocks
     for (const rock of game.movingRocks) {
       ctx.save();
@@ -1065,6 +1184,12 @@
       items.push({
         sortY: rock.y,
         draw: () => drawMovingRock(rock),
+      });
+    }
+    for (const c of game.creatures) {
+      items.push({
+        sortY: c.y,
+        draw: () => drawCreature(c),
       });
     }
     for (const pickup of game.pickups) {
@@ -1119,6 +1244,51 @@
     ctx.lineTo(r * 0.5, -r * 0.35);
     ctx.stroke();
     ctx.restore();
+  }
+
+  function drawCreature(c) {
+    const flap = Math.sin(game.time * 12 + c.phase) * 6;
+    const x = c.x;
+    const y = c.y;
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 18, 9, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wings
+    ctx.fillStyle = "#2b1d36";
+    ctx.strokeStyle = "rgba(255, 95, 105, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x - 4, y);
+    ctx.quadraticCurveTo(x - 16, y - 10 + flap, x - 20, y + 4 + flap * 0.5);
+    ctx.lineTo(x - 4, y + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y);
+    ctx.quadraticCurveTo(x + 16, y - 10 + flap, x + 20, y + 4 + flap * 0.5);
+    ctx.lineTo(x + 4, y + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Body
+    ctx.fillStyle = "#1c1324";
+    ctx.beginPath();
+    ctx.arc(x, y, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing warning eyes
+    ctx.fillStyle = "#ff5c6c";
+    ctx.beginPath();
+    ctx.arc(x - 2.6, y - 1.5, 1.7, 0, Math.PI * 2);
+    ctx.arc(x + 2.6, y - 1.5, 1.7, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function drawPickup(item) {
