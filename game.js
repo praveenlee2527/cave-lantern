@@ -217,9 +217,9 @@
         { type: "fuel", x: 485, y: 396, radius: 13, value: 35, collected: false, phase: 3.0 },
       ];
     } else {
-      // Level 2: Narrow Winding Cavern — tighter passages, larger obstacles, more crystals & fuel
-      game.player.fuelDrainRate = 5.0;
-      game.player.baseLanternRadius = 172;
+      // Level 2: Narrow Winding Cavern — heavy fuel management, moving hazards & darkness zones
+      game.player.fuelDrainRate = 6.2;
+      game.player.baseLanternRadius = 165;
       game.obstacles = [
         // Upper-left choke pillar & lower-left boulder wall
         { type: "pillar", x: 250, y: 202, radius: 34, height: 74 },
@@ -244,11 +244,10 @@
         { type: "crystal", x: 510, y: 396, radius: 13, value: 150, collected: false, phase: 1.4, color: "#4de2e6" },
         { type: "crystal", x: 670, y: 200, radius: 13, value: 150, collected: false, phase: 2.2, color: "#9a7cff" },
         { type: "crystal", x: 805, y: 382, radius: 13, value: 150, collected: false, phase: 3.0, color: "#4de2e6" },
-        // 4 strategically placed fuel canisters
-        { type: "fuel", x: 332, y: 302, radius: 13, value: 30, collected: false, phase: 0.4 },
-        { type: "fuel", x: 508, y: 295, radius: 13, value: 30, collected: false, phase: 1.7 },
-        { type: "fuel", x: 668, y: 305, radius: 13, value: 30, collected: false, phase: 2.6 },
-        { type: "fuel", x: 805, y: 205, radius: 13, value: 30, collected: false, phase: 3.2 },
+        // 3 balanced fuel canisters — enough to escape if you toggle L strategically
+        { type: "fuel", x: 332, y: 302, radius: 13, value: 28, collected: false, phase: 0.4 },
+        { type: "fuel", x: 508, y: 295, radius: 13, value: 26, collected: false, phase: 1.7 },
+        { type: "fuel", x: 668, y: 305, radius: 13, value: 26, collected: false, phase: 2.6 },
       ];
       // Predictable moving boulder hazards on visible stone tracks
       game.movingRocks = [
@@ -687,8 +686,13 @@
     }
 
     if (isLit && inDarkZone) {
-      // Darkness zones suppress visibility, forcing careful timing
+      // Darkness zones suppress visibility AND accelerate fuel burn — turn lantern OFF (L) to save fuel
       targetRadius = Math.min(targetRadius, 92);
+      p.fuel = Math.max(0, p.fuel - p.fuelDrainRate * 0.45 * dt);
+      if (p.fuel <= 0) {
+        p.lanternActive = false;
+        showEndOverlay("lost");
+      }
     }
 
     p.lanternRadius += (targetRadius - p.lanternRadius) * Math.min(1, dt * 6);
@@ -1000,7 +1004,15 @@
   function drawTutorialHint() {
     if (game.levelComplete) return;
     let hint = "Reach the glowing EXIT on the right!";
-    if (!game.tutorial.moved) {
+    if (game.level === 2) {
+      if (isInDarknessZone(game.player.x, game.player.y) && game.player.lanternActive) {
+        hint = "Darkness drains extra fuel! Press L to turn lantern OFF";
+      } else if (game.player.fuel < 40 && game.player.lanternActive) {
+        hint = "Fuel is tight! Switch lantern OFF (L) while waiting for rocks";
+      } else {
+        hint = "Level 2: Toggle L strategically & dodge moving boulders to reach EXIT";
+      }
+    } else if (!game.tutorial.moved) {
       hint = "Use WASD or Arrow Keys to explore the cave";
     } else if (!game.tutorial.collectedCrystal) {
       hint = "Collect glowing crystals to increase your score";
