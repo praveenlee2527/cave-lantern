@@ -10,6 +10,11 @@
   const scoreText = document.getElementById("scoreText");
   const timerText = document.getElementById("timerText");
   const levelText = document.getElementById("levelText");
+  const levelOverlay = document.getElementById("levelOverlay");
+  const finalScore = document.getElementById("finalScore");
+  const finalTime = document.getElementById("finalTime");
+  const finalCrystals = document.getElementById("finalCrystals");
+  const restartBtn = document.getElementById("restartBtn");
 
   const GAME_WIDTH = canvas.width;
   const GAME_HEIGHT = canvas.height;
@@ -69,9 +74,17 @@
     obstacles: [],
     score: 0,
     level: 1,
+    levelComplete: false,
     elapsedTime: 0,
     pickups: [],
     collectPopups: [],
+    exit: { x: 830, y: 295, radius: 28 },
+    tutorial: {
+      moved: false,
+      toggledLantern: false,
+      collectedCrystal: false,
+      collectedFuel: false,
+    },
   };
 
   // --- Input Setup ---
@@ -81,14 +94,14 @@
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
         event.preventDefault();
       }
-      if (key === "l" && !event.repeat) {
+      if (key === "l" && !event.repeat && !game.levelComplete) {
         if (game.player.fuel > 0) {
           game.player.lanternActive = !game.player.lanternActive;
+          game.tutorial.toggledLantern = true;
         }
       }
-      if (key === "r" && game.player.fuel <= 0) {
-        game.player.fuel = game.player.maxFuel;
-        game.player.lanternActive = true;
+      if (key === "r" && (game.player.fuel <= 0 || game.levelComplete)) {
+        resetLevel();
       }
       game.keys.add(key);
     });
@@ -100,6 +113,36 @@
     window.addEventListener("blur", () => {
       game.keys.clear();
     });
+
+    if (restartBtn) {
+      restartBtn.addEventListener("click", resetLevel);
+    }
+  }
+
+  function resetLevel() {
+    game.levelComplete = false;
+    game.score = 0;
+    game.elapsedTime = 0;
+    game.player.x = 148;
+    game.player.y = 300;
+    game.player.vx = 0;
+    game.player.vy = 0;
+    game.player.facing = 1;
+    game.player.fuel = game.player.maxFuel;
+    game.player.lanternActive = true;
+    game.player.lanternRadius = game.player.baseLanternRadius;
+    game.tutorial = {
+      moved: false,
+      toggledLantern: false,
+      collectedCrystal: false,
+      collectedFuel: false,
+    };
+    for (const item of game.pickups) {
+      item.collected = false;
+    }
+    game.collectPopups = [];
+    if (scoreText) scoreText.textContent = "0";
+    if (levelOverlay) levelOverlay.classList.add("hidden");
   }
 
   // --- Procedural Cave Geometry ---
@@ -312,14 +355,36 @@
   // --- Update ---
   function update(dt) {
     game.time += dt;
-    game.elapsedTime += dt;
-
-    updateHudTimer();
-    updatePlayer(dt);
-    updateLanternFuel(dt);
-    updatePickups(dt);
+    if (!game.levelComplete) {
+      game.elapsedTime += dt;
+      updateHudTimer();
+      updatePlayer(dt);
+      updateLanternFuel(dt);
+      updatePickups(dt);
+      checkExit();
+    }
     updateMotes(dt);
     updateWater(dt);
+  }
+
+  function checkExit() {
+    const p = game.player;
+    const dist = Math.hypot(p.x - game.exit.x, p.y - game.exit.y);
+    if (dist < p.radius + game.exit.radius) {
+      game.levelComplete = true;
+      p.vx = 0;
+      p.vy = 0;
+      const totalCrystals = game.pickups.filter((i) => i.type === "crystal").length;
+      const gotCrystals = game.pickups.filter((i) => i.type === "crystal" && i.collected).length;
+      const totalSeconds = Math.floor(game.elapsedTime);
+      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const secs = String(totalSeconds % 60).padStart(2, "0");
+
+      if (finalScore) finalScore.textContent = String(game.score);
+      if (finalTime) finalTime.textContent = `${mins}:${secs}`;
+      if (finalCrystals) finalCrystals.textContent = `${gotCrystals}/${totalCrystals}`;
+      if (levelOverlay) levelOverlay.classList.remove("hidden");
+    }
   }
 
   function updateHudTimer() {
@@ -344,6 +409,7 @@
         item.collected = true;
         if (item.type === "crystal") {
           game.score += item.value;
+          game.tutorial.collectedCrystal = true;
           if (scoreText) scoreText.textContent = String(game.score);
           game.collectPopups.push({
             x: item.x,
@@ -354,6 +420,7 @@
           });
         } else {
           p.fuel = Math.min(p.maxFuel, p.fuel + item.value);
+          game.tutorial.collectedFuel = true;
           if (!p.lanternActive && p.fuel > 0) {
             p.lanternActive = true;
           }
@@ -482,6 +549,7 @@
 
     // Smooth acceleration & deceleration
     if (inputX !== 0 || inputY !== 0) {
+      game.tutorial.moved = true;
       p.vx += inputX * p.accel * dt;
       p.vy += inputY * p.accel * dt;
 
@@ -645,10 +713,96 @@
     drawStones();
     drawMushrooms();
     drawWaterDrops();
+    drawCaveExit();
     drawEntitiesSorted();
     drawMotes();
     drawDarknessOverlay();
     drawCollectPopups();
+    drawTutorialHint();
+  }
+
+  function drawCaveExit() {
+    const ex = game.exit.x;
+    const ey = game.exit.y;
+    const pulse = 0.85 + Math.sin(game.time * 3) * 0.15;
+
+    ctx.save();
+    // Outer soft portal glow
+    const glow = ctx.createRadialGradient(ex, ey, 8, ex, ey, 58 * pulse);
+    glow.addColorStop(0, "rgba(110, 255, 200, 0.55)");
+    glow.addColorStop(0.55, "rgba(65, 210, 175, 0.2)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 58 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Carved stone exit arch
+    ctx.fillStyle = "#1b2436";
+    ctx.strokeStyle = "#5ee6b8";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(ex - 26, ey + 28);
+    ctx.lineTo(ex - 26, ey - 8);
+    ctx.arc(ex, ey - 8, 26, Math.PI, 0, false);
+    ctx.lineTo(ex + 26, ey + 28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing doorway interior
+    const innerGrad = ctx.createLinearGradient(ex, ey - 32, ex, ey + 28);
+    innerGrad.addColorStop(0, "#b8ffe4");
+    innerGrad.addColorStop(1, "#2ba885");
+    ctx.fillStyle = innerGrad;
+    ctx.beginPath();
+    ctx.moveTo(ex - 16, ey + 26);
+    ctx.lineTo(ex - 16, ey - 6);
+    ctx.arc(ex, ey - 6, 16, Math.PI, 0, false);
+    ctx.lineTo(ex + 16, ey + 26);
+    ctx.closePath();
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = "#d9fff0";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("EXIT", ex, ey - 42);
+    ctx.restore();
+  }
+
+  function drawTutorialHint() {
+    if (game.levelComplete) return;
+    let hint = "Reach the glowing EXIT on the right!";
+    if (!game.tutorial.moved) {
+      hint = "Use WASD or Arrow Keys to explore the cave";
+    } else if (!game.tutorial.collectedCrystal) {
+      hint = "Collect glowing crystals to increase your score";
+    } else if (!game.tutorial.toggledLantern) {
+      hint = "Press L to turn your lantern OFF and conserve fuel";
+    } else if (!game.tutorial.collectedFuel) {
+      hint = "Pick up amber flasks to restore lantern fuel";
+    }
+
+    ctx.save();
+    ctx.font = "600 13px system-ui, sans-serif";
+    const textWidth = ctx.measureText(hint).width;
+    const bx = GAME_WIDTH * 0.5;
+    const by = 34;
+
+    ctx.fillStyle = "rgba(10, 14, 24, 0.72)";
+    ctx.strokeStyle = "rgba(245, 185, 81, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx - textWidth * 0.5 - 14, by - 16, textWidth + 28, 28, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f2f4fa";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(hint, bx, by - 2);
+    ctx.restore();
   }
 
   function drawEntitiesSorted() {
@@ -1409,6 +1563,24 @@
       lightCtx.fill();
     }
 
+    // Soft beacon cutout for the cave exit so players always see their goal
+    const exitRadius = 68 + Math.sin(game.time * 3) * 6;
+    const exGrad = lightCtx.createRadialGradient(
+      game.exit.x,
+      game.exit.y,
+      6,
+      game.exit.x,
+      game.exit.y,
+      exitRadius
+    );
+    exGrad.addColorStop(0, "rgba(0, 0, 0, 0.92)");
+    exGrad.addColorStop(0.55, "rgba(0, 0, 0, 0.45)");
+    exGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    lightCtx.fillStyle = exGrad;
+    lightCtx.beginPath();
+    lightCtx.arc(game.exit.x, game.exit.y, exitRadius, 0, Math.PI * 2);
+    lightCtx.fill();
+
     // 3. Draw warm additive lantern glow directly onto the scene before applying darkness
     ctx.save();
     ctx.globalCompositeOperation = "screen";
@@ -1463,6 +1635,8 @@
   function init() {
     setupInput();
     buildCave();
+    game.player.x = 148;
+    game.player.y = 300;
     window.requestAnimationFrame(gameLoop);
   }
 

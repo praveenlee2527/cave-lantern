@@ -31,6 +31,18 @@
 
     <div class="canvas-frame">
       <canvas id="gameCanvas" width="960" height="540" aria-label="Cave Lantern game canvas"></canvas>
+      <div id="levelOverlay" class="level-overlay hidden" role="dialog" aria-live="polite">
+        <div class="overlay-card">
+          <h2>Level 1 Complete!</h2>
+          <p class="overlay-subtitle">You mastered the lantern and escaped the cavern.</p>
+          <div class="overlay-stats">
+            <div><span>Score</span><strong id="finalScore">0</strong></div>
+            <div><span>Time</span><strong id="finalTime">00:00</strong></div>
+            <div><span>Crystals</span><strong id="finalCrystals">0/6</strong></div>
+          </div>
+          <button id="restartBtn" class="restart-btn" type="button">Play Again</button>
+        </div>
+      </div>
     </div>
 
     <footer class="game-footer">
