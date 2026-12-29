@@ -211,26 +211,38 @@
         { type: "fuel", x: 485, y: 396, radius: 13, value: 35, collected: false, phase: 3.0 },
       ];
     } else {
-      // Level 2: Deeper Cavern — slightly faster fuel drain & tighter obstacle maze
-      game.player.fuelDrainRate = 4.5;
+      // Level 2: Narrow Winding Cavern — tighter passages, larger obstacles, more crystals & fuel
+      game.player.fuelDrainRate = 5.0;
+      game.player.baseLanternRadius = 172;
       game.obstacles = [
-        { type: "pillar", x: 265, y: 220, radius: 30, height: 68 },
-        { type: "pillar", x: 265, y: 372, radius: 26, height: 58 },
-        { type: "pillar", x: 490, y: 295, radius: 32, height: 70 },
-        { type: "pillar", x: 705, y: 228, radius: 28, height: 64 },
-        { type: "rock", x: 390, y: 195, radius: 24 },
-        { type: "rock", x: 605, y: 382, radius: 26 },
-        { type: "boulder", x: 725, y: 368, radius: 22 },
+        // Upper-left choke pillar & lower-left boulder wall
+        { type: "pillar", x: 250, y: 202, radius: 34, height: 74 },
+        { type: "pillar", x: 250, y: 382, radius: 34, height: 68 },
+        // Center divider wall forcing an S-curve exploration path
+        { type: "pillar", x: 420, y: 285, radius: 36, height: 78 },
+        { type: "rock", x: 420, y: 192, radius: 28 },
+        // Mid-right narrow gate
+        { type: "pillar", x: 595, y: 358, radius: 36, height: 74 },
+        { type: "rock", x: 595, y: 245, radius: 28 },
+        // Final gauntlet near the exit
+        { type: "pillar", x: 740, y: 205, radius: 32, height: 70 },
+        { type: "boulder", x: 725, y: 376, radius: 30 },
       ];
       game.pickups = [
-        { type: "crystal", x: 185, y: 195, radius: 13, value: 150, collected: false, phase: 0.4, color: "#9a7cff" },
-        { type: "crystal", x: 360, y: 305, radius: 13, value: 150, collected: false, phase: 1.2, color: "#4de2e6" },
-        { type: "crystal", x: 490, y: 195, radius: 13, value: 150, collected: false, phase: 2.0, color: "#9a7cff" },
-        { type: "crystal", x: 605, y: 270, radius: 13, value: 150, collected: false, phase: 2.8, color: "#4de2e6" },
-        { type: "crystal", x: 475, y: 398, radius: 13, value: 150, collected: false, phase: 0.7, color: "#9a7cff" },
-        { type: "crystal", x: 800, y: 210, radius: 13, value: 150, collected: false, phase: 1.9, color: "#4de2e6" },
-        { type: "fuel", x: 340, y: 395, radius: 13, value: 30, collected: false, phase: 0.3 },
-        { type: "fuel", x: 610, y: 198, radius: 13, value: 30, collected: false, phase: 1.6 },
+        // 8 high-value crystals tucked into corners & narrow paths
+        { type: "crystal", x: 165, y: 192, radius: 13, value: 150, collected: false, phase: 0.2, color: "#9a7cff" },
+        { type: "crystal", x: 175, y: 405, radius: 13, value: 150, collected: false, phase: 1.0, color: "#4de2e6" },
+        { type: "crystal", x: 335, y: 208, radius: 13, value: 150, collected: false, phase: 1.8, color: "#9a7cff" },
+        { type: "crystal", x: 335, y: 392, radius: 13, value: 150, collected: false, phase: 2.5, color: "#4de2e6" },
+        { type: "crystal", x: 510, y: 190, radius: 13, value: 150, collected: false, phase: 0.6, color: "#9a7cff" },
+        { type: "crystal", x: 510, y: 396, radius: 13, value: 150, collected: false, phase: 1.4, color: "#4de2e6" },
+        { type: "crystal", x: 670, y: 200, radius: 13, value: 150, collected: false, phase: 2.2, color: "#9a7cff" },
+        { type: "crystal", x: 805, y: 382, radius: 13, value: 150, collected: false, phase: 3.0, color: "#4de2e6" },
+        // 4 strategically placed fuel canisters
+        { type: "fuel", x: 332, y: 302, radius: 13, value: 30, collected: false, phase: 0.4 },
+        { type: "fuel", x: 508, y: 295, radius: 13, value: 30, collected: false, phase: 1.7 },
+        { type: "fuel", x: 668, y: 305, radius: 13, value: 30, collected: false, phase: 2.6 },
+        { type: "fuel", x: 805, y: 205, radius: 13, value: 30, collected: false, phase: 3.2 },
       ];
     }
 
