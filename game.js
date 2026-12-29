@@ -7,6 +7,12 @@
   const GAME_WIDTH = canvas.width;
   const GAME_HEIGHT = canvas.height;
 
+  // Offscreen canvas used for realistic darkness & cutout lighting
+  const lightCanvas = document.createElement("canvas");
+  lightCanvas.width = GAME_WIDTH;
+  lightCanvas.height = GAME_HEIGHT;
+  const lightCtx = lightCanvas.getContext("2d");
+
   // --- Game State ---
   const game = {
     running: true,
@@ -955,35 +961,90 @@
 
   function drawDarknessOverlay() {
     const p = game.player;
-    const flicker = Math.sin(game.time * 11) * 6 + Math.cos(game.time * 19) * 4;
-    const lightX = p.x + p.facing * 18;
-    const lightY = p.y - 2;
+    const blend = p.animBlend;
+    const idleBreath = Math.sin(game.time * 2.6) * 1.6;
+    const walkBob = Math.abs(Math.sin(p.walkCycle)) * -3.8;
+    const bob = idleBreath * (1 - blend) + walkBob * blend;
+
+    const flicker = Math.sin(game.time * 11) * 5 + Math.cos(game.time * 19) * 3.5;
+    const lightX = p.x + p.facing * 20 + p.lanternSwing * 0.55;
+    const lightY = p.y - 2 + bob;
     const outerRadius = p.lanternRadius + flicker;
 
-    // Warm ambient lantern tint inside the lit area
-    const warmGlow = ctx.createRadialGradient(lightX, lightY, 12, lightX, lightY, outerRadius);
-    warmGlow.addColorStop(0, "rgba(255, 198, 92, 0.28)");
-    warmGlow.addColorStop(0.45, "rgba(245, 165, 66, 0.10)");
-    warmGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    // 1. Fill offscreen lighting buffer with deep cave darkness
+    lightCtx.globalCompositeOperation = "source-over";
+    lightCtx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    lightCtx.fillStyle = "rgba(3, 4, 8, 0.96)";
+    lightCtx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-    ctx.fillStyle = warmGlow;
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    // 2. Carve out circular light around the lantern using destination-out
+    lightCtx.globalCompositeOperation = "destination-out";
 
-    // Vignette darkness framing the cave around the lantern
-    const darkness = ctx.createRadialGradient(
+    const lanternCutout = lightCtx.createRadialGradient(
       lightX,
       lightY,
-      outerRadius * 0.35,
+      10,
       lightX,
       lightY,
-      Math.max(GAME_WIDTH, GAME_HEIGHT) * 0.62
+      outerRadius
     );
-    darkness.addColorStop(0, "rgba(5, 6, 10, 0)");
-    darkness.addColorStop(0.48, "rgba(5, 6, 10, 0.42)");
-    darkness.addColorStop(1, "rgba(4, 5, 8, 0.92)");
+    lanternCutout.addColorStop(0, "rgba(0, 0, 0, 1)");
+    lanternCutout.addColorStop(0.55, "rgba(0, 0, 0, 0.92)");
+    lanternCutout.addColorStop(0.8, "rgba(0, 0, 0, 0.45)");
+    lanternCutout.addColorStop(1, "rgba(0, 0, 0, 0)");
 
-    ctx.fillStyle = darkness;
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    lightCtx.fillStyle = lanternCutout;
+    lightCtx.beginPath();
+    lightCtx.arc(lightX, lightY, outerRadius, 0, Math.PI * 2);
+    lightCtx.fill();
+
+    // Soft faint cutouts for glowing crystal clusters so they glimmer in the dark
+    for (const cluster of game.crystals) {
+      const crystalRadius = 56 + Math.sin(game.time * 2.4 + cluster.x) * 6;
+      const cGrad = lightCtx.createRadialGradient(
+        cluster.x,
+        cluster.y - 14,
+        2,
+        cluster.x,
+        cluster.y - 14,
+        crystalRadius
+      );
+      cGrad.addColorStop(0, "rgba(0, 0, 0, 0.62)");
+      cGrad.addColorStop(0.6, "rgba(0, 0, 0, 0.2)");
+      cGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      lightCtx.fillStyle = cGrad;
+      lightCtx.beginPath();
+      lightCtx.arc(cluster.x, cluster.y - 14, crystalRadius, 0, Math.PI * 2);
+      lightCtx.fill();
+    }
+
+    // 3. Draw warm additive lantern glow directly onto the scene before applying darkness
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const warmGlow = ctx.createRadialGradient(lightX, lightY, 6, lightX, lightY, outerRadius * 0.95);
+    warmGlow.addColorStop(0, "rgba(255, 206, 108, 0.42)");
+    warmGlow.addColorStop(0.35, "rgba(245, 168, 66, 0.18)");
+    warmGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = warmGlow;
+    ctx.beginPath();
+    ctx.arc(lightX, lightY, outerRadius * 0.95, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Composite darkness layer on top of the cave
+    ctx.drawImage(lightCanvas, 0, 0);
+
+    // 5. Crisp glowing flame bloom on top of everything
+    ctx.save();
+    const bloom = ctx.createRadialGradient(lightX, lightY, 1, lightX, lightY, 22);
+    bloom.addColorStop(0, "rgba(255, 240, 190, 0.85)");
+    bloom.addColorStop(0.45, "rgba(255, 190, 82, 0.3)");
+    bloom.addColorStop(1, "rgba(255, 160, 40, 0)");
+    ctx.fillStyle = bloom;
+    ctx.beginPath();
+    ctx.arc(lightX, lightY, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   // --- Main Game Loop ---
