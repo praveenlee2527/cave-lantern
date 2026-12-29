@@ -108,6 +108,8 @@
     elapsedTime: 0,
     pickups: [],
     collectPopups: [],
+    particles: [],
+    screenShake: 0,
     movingRocks: [],
     darknessZones: [],
     creatures: [],
@@ -758,10 +760,57 @@
       updateLanternFuel(dt);
       updatePickups(dt);
       updateHazards(dt);
+      updateParticles(dt);
       checkExit();
+    }
+    if (game.screenShake > 0) {
+      game.screenShake = Math.max(0, game.screenShake - dt * 28);
     }
     updateMotes(dt);
     updateWater(dt);
+  }
+
+  function spawnBurst(x, y, color, count = 12, speed = 95) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = speed * (0.45 + Math.random() * 0.75);
+      game.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        radius: 1.8 + Math.random() * 2.2,
+        color,
+        life: 0.45 + Math.random() * 0.3,
+        maxLife: 0.75,
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = game.particles.length - 1; i >= 0; i--) {
+      const pt = game.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vx *= 0.94;
+      pt.vy *= 0.94;
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        game.particles.splice(i, 1);
+      }
+    }
+  }
+
+  function drawParticles() {
+    ctx.save();
+    for (const pt of game.particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function isInDarknessZone(x, y) {
@@ -798,6 +847,8 @@
           // Knock player away and drain a chunk of lantern fuel
           p.vx = nx * 240;
           p.vy = ny * 240;
+          game.screenShake = 6;
+          spawnBurst(p.x, p.y, "#ff7a6b", 12, 115);
           const fuelLoss = 14;
           p.fuel = Math.max(0, p.fuel - fuelLoss);
           game.collectPopups.push({
@@ -900,6 +951,7 @@
           game.score += item.value;
           game.tutorial.collectedCrystal = true;
           if (sfx) sfx.playCrystal();
+          spawnBurst(item.x, item.y, item.color, 14, 110);
           if (scoreText) scoreText.textContent = String(game.score);
           game.collectPopups.push({
             x: item.x,
@@ -912,6 +964,7 @@
           p.fuel = Math.min(p.maxFuel, p.fuel + item.value);
           game.tutorial.collectedFuel = true;
           if (sfx) sfx.playFuel();
+          spawnBurst(item.x, item.y, "#ffd074", 12, 95);
           if (!p.lanternActive && p.fuel > 0) {
             p.lanternActive = true;
           }
@@ -1099,8 +1152,14 @@
       if (p.vy > 0) p.vy = 0;
     }
 
-    // Resolve collisions against solid rocks and pillars
+    // Resolve collisions against solid rocks and pillars, then re-clamp to cave walls
     resolveObstacleCollisions(p);
+    const reMinX = sampleWallX(game.leftWallPoints, p.y) + p.radius + 8;
+    const reMaxX = sampleWallX(game.rightWallPoints, p.y) - p.radius - 8;
+    p.x = Math.max(reMinX, Math.min(reMaxX, p.x));
+    const reMinY = samplePolylineY(game.ceilingPoints, p.x) + p.radius + 24;
+    const reMaxY = samplePolylineY(game.floorPoints, p.x) - p.radius - 4;
+    p.y = Math.max(reMinY, Math.min(reMaxY, p.y));
 
     // Smooth idle <-> walk animation state
     const currentSpeed = Math.hypot(p.vx, p.vy);
@@ -1212,6 +1271,13 @@
   function render() {
     ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
+    ctx.save();
+    if (game.screenShake > 0.2) {
+      const sx = (Math.random() - 0.5) * game.screenShake * 1.4;
+      const sy = (Math.random() - 0.5) * game.screenShake * 1.4;
+      ctx.translate(sx, sy);
+    }
+
     drawCaveBackground();
     drawFarPillars();
     drawAncientArch();
@@ -1228,9 +1294,11 @@
     drawCaveExit();
     drawEntitiesSorted();
     drawMotes();
+    drawParticles();
     drawDarknessOverlay();
     drawCollectPopups();
     drawTutorialHint();
+    ctx.restore();
   }
 
   function drawCaveExit() {
