@@ -51,6 +51,30 @@ body {
   text-shadow: 0 0 18px rgba(245, 185, 81, 0.25);
 }
 
+.header-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: #b7f5f2;
+  background: rgba(77, 226, 230, 0.12);
+  border: 1px solid rgba(77, 226, 230, 0.4);
+  font-variant-numeric: tabular-nums;
+}
+
+.score-pill strong {
+  color: #e8fffe;
+}
+
 .subtitle {
   font-size: 0.9rem;
   color: var(--text-muted);

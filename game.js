@@ -7,6 +7,7 @@
   const fuelText = document.getElementById("fuelText");
   const statusText = document.getElementById("statusText");
   const lanternBadge = document.getElementById("lanternBadge");
+  const scoreText = document.getElementById("scoreText");
 
   const GAME_WIDTH = canvas.width;
   const GAME_HEIGHT = canvas.height;
@@ -64,6 +65,9 @@
     waterDrops: [],
     ripples: [],
     obstacles: [],
+    score: 0,
+    pickups: [],
+    collectPopups: [],
   };
 
   // --- Input Setup ---
@@ -259,6 +263,20 @@
       { type: "boulder", x: 580, y: 382, radius: 20 },
     ];
 
+    // Collectible glowing crystals (+score) & fuel containers (+lantern fuel)
+    game.pickups = [
+      { type: "crystal", x: 165, y: 215, radius: 13, value: 100, collected: false, phase: 0.2, color: "#4de2e6" },
+      { type: "crystal", x: 385, y: 185, radius: 13, value: 100, collected: false, phase: 1.4, color: "#9a7cff" },
+      { type: "crystal", x: 590, y: 205, radius: 13, value: 100, collected: false, phase: 2.6, color: "#4de2e6" },
+      { type: "crystal", x: 805, y: 225, radius: 13, value: 100, collected: false, phase: 3.1, color: "#9a7cff" },
+      { type: "crystal", x: 365, y: 392, radius: 13, value: 100, collected: false, phase: 0.9, color: "#4de2e6" },
+      { type: "crystal", x: 655, y: 398, radius: 13, value: 100, collected: false, phase: 2.1, color: "#9a7cff" },
+      { type: "fuel", x: 245, y: 300, radius: 13, value: 35, collected: false, phase: 0.5 },
+      { type: "fuel", x: 730, y: 295, radius: 13, value: 35, collected: false, phase: 1.8 },
+      { type: "fuel", x: 485, y: 396, radius: 13, value: 35, collected: false, phase: 3.0 },
+    ];
+    game.collectPopups = [];
+
     // Animated water drops from dripping stalactites
     game.waterDrops = [
       { x: 488, startY: 106, y: 140, vy: 40, targetY: GAME_HEIGHT - 74, delay: 0.4 },
@@ -293,8 +311,53 @@
 
     updatePlayer(dt);
     updateLanternFuel(dt);
+    updatePickups(dt);
     updateMotes(dt);
     updateWater(dt);
+  }
+
+  function updatePickups(dt) {
+    const p = game.player;
+
+    for (const item of game.pickups) {
+      if (item.collected) continue;
+      const dist = Math.hypot(p.x - item.x, p.y - item.y);
+      if (dist < p.radius + item.radius + 6) {
+        item.collected = true;
+        if (item.type === "crystal") {
+          game.score += item.value;
+          if (scoreText) scoreText.textContent = String(game.score);
+          game.collectPopups.push({
+            x: item.x,
+            y: item.y - 10,
+            text: `+${item.value}`,
+            color: "#7ff7f5",
+            life: 0.9,
+          });
+        } else {
+          p.fuel = Math.min(p.maxFuel, p.fuel + item.value);
+          if (!p.lanternActive && p.fuel > 0) {
+            p.lanternActive = true;
+          }
+          game.collectPopups.push({
+            x: item.x,
+            y: item.y - 10,
+            text: `+${item.value}% FUEL`,
+            color: "#ffd074",
+            life: 1.0,
+          });
+        }
+      }
+    }
+
+    for (let i = game.collectPopups.length - 1; i >= 0; i--) {
+      const pop = game.collectPopups[i];
+      pop.y -= 28 * dt;
+      pop.life -= dt;
+      if (pop.life <= 0) {
+        game.collectPopups.splice(i, 1);
+      }
+    }
   }
 
   function updateLanternFuel(dt) {
@@ -567,6 +630,7 @@
     drawEntitiesSorted();
     drawMotes();
     drawDarknessOverlay();
+    drawCollectPopups();
   }
 
   function drawEntitiesSorted() {
@@ -574,6 +638,13 @@
       sortY: obs.y,
       draw: () => drawObstacle(obs),
     }));
+    for (const pickup of game.pickups) {
+      if (pickup.collected) continue;
+      items.push({
+        sortY: pickup.y,
+        draw: () => drawPickup(pickup),
+      });
+    }
     items.push({
       sortY: game.player.y,
       draw: drawPlayer,
@@ -582,6 +653,84 @@
     for (const item of items) {
       item.draw();
     }
+  }
+
+  function drawPickup(item) {
+    const hover = Math.sin(game.time * 3.2 + item.phase) * 3.5;
+    const x = item.x;
+    const y = item.y + hover;
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.beginPath();
+    ctx.ellipse(item.x, item.y + 12, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (item.type === "crystal") {
+      // Glow halo
+      const glow = ctx.createRadialGradient(x, y, 2, x, y, 24);
+      glow.addColorStop(0, item.color === "#4de2e6" ? "rgba(77, 226, 230, 0.45)" : "rgba(154, 124, 255, 0.45)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Faceted diamond crystal
+      ctx.fillStyle = item.color;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 13);
+      ctx.lineTo(x + 8.5, y - 2);
+      ctx.lineTo(x, y + 12);
+      ctx.lineTo(x - 8.5, y - 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.48)";
+      ctx.beginPath();
+      ctx.moveTo(x, y - 13);
+      ctx.lineTo(x - 3, y - 2);
+      ctx.lineTo(x, y + 12);
+      ctx.lineTo(x - 8.5, y - 2);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+
+    // Fuel container (lantern oil flask)
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, 22);
+    glow.addColorStop(0, "rgba(245, 185, 81, 0.42)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flask neck
+    ctx.fillStyle = "#8c6d3b";
+    ctx.fillRect(x - 3.5, y - 11, 7, 4);
+
+    // Canister body
+    ctx.fillStyle = "#d97b29";
+    ctx.beginPath();
+    ctx.roundRect(x - 8.5, y - 7, 17, 16, 4);
+    ctx.fill();
+
+    // Amber fuel window stripe
+    ctx.fillStyle = "#ffe29a";
+    ctx.fillRect(x - 5.5, y - 1, 11, 5);
+  }
+
+  function drawCollectPopups() {
+    ctx.save();
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    for (const pop of game.collectPopups) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, pop.life));
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+    ctx.restore();
   }
 
   function drawObstacle(obs) {
@@ -1225,6 +1374,20 @@
       lightCtx.fillStyle = cGrad;
       lightCtx.beginPath();
       lightCtx.arc(cluster.x, cluster.y - 14, crystalRadius, 0, Math.PI * 2);
+      lightCtx.fill();
+    }
+
+    // Subtle shimmer cutouts for collectible crystals & fuel canisters
+    for (const item of game.pickups) {
+      if (item.collected) continue;
+      const r = item.type === "crystal" ? 38 : 34;
+      const pGrad = lightCtx.createRadialGradient(item.x, item.y, 2, item.x, item.y, r);
+      pGrad.addColorStop(0, "rgba(0, 0, 0, 0.72)");
+      pGrad.addColorStop(0.6, "rgba(0, 0, 0, 0.22)");
+      pGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      lightCtx.fillStyle = pGrad;
+      lightCtx.beginPath();
+      lightCtx.arc(item.x, item.y, r, 0, Math.PI * 2);
       lightCtx.fill();
     }
 
