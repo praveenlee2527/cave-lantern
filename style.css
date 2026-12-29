@@ -90,7 +90,60 @@ kbd {
 .game-footer {
   width: 100%;
   display: flex;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+.fuel-hud {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fuel-label {
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.fuel-bar-track {
+  width: 160px;
+  height: 12px;
+  background: #141926;
+  border: 1px solid #2b344b;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.fuel-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #e0822b 0%, #f5b951 60%, #ffe094 100%);
+  border-radius: 999px;
+  box-shadow: 0 0 10px rgba(245, 185, 81, 0.45);
+  transition: width 0.08s linear, background 0.25s ease;
+}
+
+.fuel-bar-fill.low {
+  background: linear-gradient(90deg, #c93b2b 0%, #f06d3d 100%);
+  box-shadow: 0 0 10px rgba(240, 109, 61, 0.55);
+}
+
+.fuel-bar-fill.empty {
+  background: #3a4052;
+  box-shadow: none;
+}
+
+.fuel-text {
+  min-width: 38px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  font-weight: 600;
 }

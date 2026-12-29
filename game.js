@@ -3,6 +3,9 @@
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
+  const fuelBarFill = document.getElementById("fuelBarFill");
+  const fuelText = document.getElementById("fuelText");
+  const statusText = document.getElementById("statusText");
 
   const GAME_WIDTH = canvas.width;
   const GAME_HEIGHT = canvas.height;
@@ -36,6 +39,12 @@
       lanternSwing: 0,
       isMoving: false,
       lanternRadius: 195,
+      baseLanternRadius: 195,
+      emptyLanternRadius: 52,
+      lanternActive: true,
+      fuel: 100,
+      maxFuel: 100,
+      fuelDrainRate: 3.2,
     },
     motes: [],
     ceilingPoints: [],
@@ -61,6 +70,10 @@
       const key = event.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
         event.preventDefault();
+      }
+      if (key === "r" && game.player.fuel <= 0) {
+        game.player.fuel = game.player.maxFuel;
+        game.player.lanternActive = true;
       }
       game.keys.add(key);
     });
@@ -262,8 +275,53 @@
     game.time += dt;
 
     updatePlayer(dt);
+    updateLanternFuel(dt);
     updateMotes(dt);
     updateWater(dt);
+  }
+
+  function updateLanternFuel(dt) {
+    const p = game.player;
+
+    if (p.lanternActive && p.fuel > 0) {
+      p.fuel = Math.max(0, p.fuel - p.fuelDrainRate * dt);
+      if (p.fuel <= 0) {
+        p.lanternActive = false;
+      }
+    }
+
+    const ratio = p.fuel / p.maxFuel;
+    let targetRadius = p.baseLanternRadius;
+
+    if (ratio <= 0) {
+      targetRadius = p.emptyLanternRadius;
+    } else if (ratio < 0.3) {
+      // Gradually dim the lantern as fuel gets low
+      const t = ratio / 0.3;
+      targetRadius = p.emptyLanternRadius + (p.baseLanternRadius - p.emptyLanternRadius) * (0.35 + 0.65 * t);
+    }
+
+    p.lanternRadius += (targetRadius - p.lanternRadius) * Math.min(1, dt * 6);
+
+    // Update HUD progress bar & status text
+    const pct = Math.ceil(ratio * 100);
+    if (fuelBarFill) {
+      fuelBarFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+      fuelBarFill.classList.toggle("low", ratio > 0 && ratio < 0.3);
+      fuelBarFill.classList.toggle("empty", ratio <= 0);
+    }
+    if (fuelText) {
+      fuelText.textContent = `${pct}%`;
+    }
+    if (statusText) {
+      if (ratio <= 0) {
+        statusText.textContent = "Lantern fuel empty! Press R to refuel.";
+      } else if (ratio < 0.3) {
+        statusText.textContent = "Lantern fuel is running low...";
+      } else {
+        statusText.textContent = "Exploring the caverns...";
+      }
+    }
   }
 
   function samplePolylineY(points, x) {
@@ -942,12 +1000,20 @@
     ctx.fillRect(lanternX - 4.5, lanternY - 7, 9, 2.5);
     ctx.fillRect(lanternX - 4.5, lanternY + 4.5, 9, 2.5);
 
-    // Lantern flame core
+    // Lantern flame core (dims when fuel is empty)
+    const fuelRatio = p.fuel / p.maxFuel;
     const flicker = 1 + Math.sin(game.time * 13) * 0.08 + Math.cos(game.time * 23) * 0.05;
-    ctx.fillStyle = "#ffdfa0";
-    ctx.beginPath();
-    ctx.arc(lanternX, lanternY, 4.4 * flicker, 0, Math.PI * 2);
-    ctx.fill();
+    if (fuelRatio > 0) {
+      ctx.fillStyle = "#ffdfa0";
+      ctx.beginPath();
+      ctx.arc(lanternX, lanternY, 4.4 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "rgba(180, 95, 55, 0.55)";
+      ctx.beginPath();
+      ctx.arc(lanternX, lanternY, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawMotes() {
@@ -966,10 +1032,14 @@
     const walkBob = Math.abs(Math.sin(p.walkCycle)) * -3.8;
     const bob = idleBreath * (1 - blend) + walkBob * blend;
 
-    const flicker = Math.sin(game.time * 11) * 5 + Math.cos(game.time * 19) * 3.5;
+    const fuelRatio = p.fuel / p.maxFuel;
+    const flicker =
+      fuelRatio > 0
+        ? Math.sin(game.time * 11) * 5 + Math.cos(game.time * 19) * 3.5
+        : Math.sin(game.time * 5) * 1.5;
     const lightX = p.x + p.facing * 20 + p.lanternSwing * 0.55;
     const lightY = p.y - 2 + bob;
-    const outerRadius = p.lanternRadius + flicker;
+    const outerRadius = Math.max(24, p.lanternRadius + flicker);
 
     // 1. Fill offscreen lighting buffer with deep cave darkness
     lightCtx.globalCompositeOperation = "source-over";
@@ -1021,9 +1091,10 @@
     // 3. Draw warm additive lantern glow directly onto the scene before applying darkness
     ctx.save();
     ctx.globalCompositeOperation = "screen";
+    const glowStrength = fuelRatio > 0 ? 0.42 : 0.08;
     const warmGlow = ctx.createRadialGradient(lightX, lightY, 6, lightX, lightY, outerRadius * 0.95);
-    warmGlow.addColorStop(0, "rgba(255, 206, 108, 0.42)");
-    warmGlow.addColorStop(0.35, "rgba(245, 168, 66, 0.18)");
+    warmGlow.addColorStop(0, `rgba(255, 206, 108, ${glowStrength})`);
+    warmGlow.addColorStop(0.35, `rgba(245, 168, 66, ${glowStrength * 0.42})`);
     warmGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = warmGlow;
     ctx.beginPath();
@@ -1036,13 +1107,15 @@
 
     // 5. Crisp glowing flame bloom on top of everything
     ctx.save();
-    const bloom = ctx.createRadialGradient(lightX, lightY, 1, lightX, lightY, 22);
-    bloom.addColorStop(0, "rgba(255, 240, 190, 0.85)");
-    bloom.addColorStop(0.45, "rgba(255, 190, 82, 0.3)");
+    const bloomRadius = fuelRatio > 0 ? 22 : 9;
+    const bloomAlpha = fuelRatio > 0 ? 0.85 : 0.28;
+    const bloom = ctx.createRadialGradient(lightX, lightY, 1, lightX, lightY, bloomRadius);
+    bloom.addColorStop(0, `rgba(255, 240, 190, ${bloomAlpha})`);
+    bloom.addColorStop(0.45, `rgba(255, 190, 82, ${bloomAlpha * 0.35})`);
     bloom.addColorStop(1, "rgba(255, 160, 40, 0)");
     ctx.fillStyle = bloom;
     ctx.beginPath();
-    ctx.arc(lightX, lightY, 22, 0, Math.PI * 2);
+    ctx.arc(lightX, lightY, bloomRadius, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
