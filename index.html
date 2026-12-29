@@ -30,11 +30,78 @@
           <button id="muteBtn" class="mute-btn" type="button" aria-pressed="false" title="Toggle Mute">Audio On</button>
           <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" value="60" aria-label="Master volume" />
         </div>
+        <button id="pauseBtn" class="pause-btn" type="button" title="Pause Game (P / Esc)">Pause</button>
       </div>
     </header>
 
     <div class="canvas-frame">
       <canvas id="gameCanvas" width="960" height="540" aria-label="Cave Lantern game canvas"></canvas>
+
+      <!-- Main Menu Overlay -->
+      <div id="mainMenuOverlay" class="level-overlay menu-overlay" role="dialog" aria-label="Main Menu">
+        <div class="menu-card">
+          <div class="menu-lantern-icon" aria-hidden="true"></div>
+          <h2 class="menu-title">Cave Lantern</h2>
+          <p class="menu-tagline">Guide the light. Conserve your fuel. Escape the deep.</p>
+
+          <div id="menuHomePanel" class="menu-panel">
+            <button id="startGameBtn" class="restart-btn menu-btn" type="button">Start Game</button>
+            <button id="openLevelsBtn" class="btn-secondary menu-btn" type="button">Level Selection</button>
+            <button id="openInstructionsBtn" class="btn-secondary menu-btn" type="button">Instructions</button>
+            <button id="openSettingsBtn" class="btn-secondary menu-btn" type="button">Settings</button>
+          </div>
+
+          <div id="menuLevelsPanel" class="menu-panel hidden">
+            <h3>Select Level</h3>
+            <button id="selectLevel1Btn" class="btn-secondary menu-btn level-choice" type="button">
+              <strong>Level 1</strong><span>Whispering Entrance — Beginner</span>
+            </button>
+            <button id="selectLevel2Btn" class="btn-secondary menu-btn level-choice" type="button">
+              <strong>Level 2</strong><span>Shadow Labyrinth — Hazards &amp; Fuel</span>
+            </button>
+            <button class="btn-link menu-back-btn" type="button">← Back to Menu</button>
+          </div>
+
+          <div id="menuInstructionsPanel" class="menu-panel hidden">
+            <h3>How to Play</h3>
+            <ul class="instructions-list">
+              <li><kbd>WASD</kbd> / <kbd>Arrows</kbd> — Move the explorer</li>
+              <li><kbd>L</kbd> — Toggle lantern ON / OFF to save fuel</li>
+              <li><kbd>P</kbd> / <kbd>Esc</kbd> — Pause or resume the game</li>
+              <li>Collect glowing crystals for score and amber flasks for fuel</li>
+              <li>Avoid moving boulders, bats, and toxic spore pools in Level 2</li>
+            </ul>
+            <button class="btn-link menu-back-btn" type="button">← Back to Menu</button>
+          </div>
+
+          <div id="menuSettingsPanel" class="menu-panel hidden">
+            <h3>Settings</h3>
+            <div class="setting-row">
+              <label for="menuVolumeSlider">Master Volume</label>
+              <input id="menuVolumeSlider" class="volume-slider" type="range" min="0" max="100" value="60" />
+            </div>
+            <div class="setting-row">
+              <span>Audio</span>
+              <button id="menuMuteBtn" class="mute-btn" type="button">Audio On</button>
+            </div>
+            <button class="btn-link menu-back-btn" type="button">← Back to Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pauseOverlay" class="level-overlay hidden" role="dialog" aria-label="Paused">
+        <div class="overlay-card">
+          <h2>Paused</h2>
+          <p class="overlay-subtitle">Take a breather — your lantern fuel is safe.</p>
+          <div class="overlay-actions">
+            <button id="resumeBtn" class="restart-btn" type="button">Resume</button>
+            <button id="pauseRestartBtn" class="btn-secondary" type="button">Restart</button>
+            <button id="pauseMenuBtn" class="btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
       <div id="levelOverlay" class="level-overlay hidden" role="dialog" aria-live="polite">
         <div id="overlayCard" class="overlay-card">
           <h2 id="overlayTitle">Level 1 Complete!</h2>
@@ -46,6 +113,7 @@
           </div>
           <div class="overlay-actions">
             <button id="restartBtn" class="btn-secondary" type="button">Restart</button>
+            <button id="endMenuBtn" class="btn-secondary" type="button">Main Menu</button>
             <button id="nextLevelBtn" class="restart-btn" type="button">Next Level</button>
           </div>
         </div>

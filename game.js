@@ -19,8 +19,27 @@
   const finalCrystals = document.getElementById("finalCrystals");
   const restartBtn = document.getElementById("restartBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const endMenuBtn = document.getElementById("endMenuBtn");
   const muteBtn = document.getElementById("muteBtn");
   const volumeSlider = document.getElementById("volumeSlider");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
+  const mainMenuOverlay = document.getElementById("mainMenuOverlay");
+  const menuHomePanel = document.getElementById("menuHomePanel");
+  const menuLevelsPanel = document.getElementById("menuLevelsPanel");
+  const menuInstructionsPanel = document.getElementById("menuInstructionsPanel");
+  const menuSettingsPanel = document.getElementById("menuSettingsPanel");
+  const startGameBtn = document.getElementById("startGameBtn");
+  const openLevelsBtn = document.getElementById("openLevelsBtn");
+  const openInstructionsBtn = document.getElementById("openInstructionsBtn");
+  const openSettingsBtn = document.getElementById("openSettingsBtn");
+  const selectLevel1Btn = document.getElementById("selectLevel1Btn");
+  const selectLevel2Btn = document.getElementById("selectLevel2Btn");
+  const menuVolumeSlider = document.getElementById("menuVolumeSlider");
+  const menuMuteBtn = document.getElementById("menuMuteBtn");
   const sfx = window.CaveAudio;
 
   const GAME_WIDTH = canvas.width;
@@ -83,7 +102,8 @@
     score: 0,
     level: 1,
     maxLevel: 2,
-    gameState: "playing", // "playing" | "won" | "lost"
+    gameState: "menu", // "menu" | "playing" | "paused" | "won" | "lost"
+    paused: false,
     levelComplete: false,
     elapsedTime: 0,
     pickups: [],
@@ -110,14 +130,21 @@
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
         event.preventDefault();
       }
-      if (key === "l" && !event.repeat && !game.levelComplete) {
+      if (key === "l" && !event.repeat && game.gameState === "playing") {
         if (game.player.fuel > 0) {
           game.player.lanternActive = !game.player.lanternActive;
           game.tutorial.toggledLantern = true;
           if (sfx) sfx.playLanternToggle(game.player.lanternActive);
         }
       }
-      if (key === "r" && (game.player.fuel <= 0 || game.levelComplete)) {
+      if ((key === "p" || key === "escape") && !event.repeat) {
+        if (game.gameState === "playing") {
+          pauseGame();
+        } else if (game.gameState === "paused") {
+          resumeGame();
+        }
+      }
+      if (key === "r" && (game.gameState === "won" || game.gameState === "lost")) {
         resetLevel();
       }
       game.keys.add(key);
@@ -137,21 +164,149 @@
     if (nextLevelBtn) {
       nextLevelBtn.addEventListener("click", goToNextLevel);
     }
+    if (endMenuBtn) {
+      endMenuBtn.addEventListener("click", showMainMenu);
+    }
+    if (pauseBtn) {
+      pauseBtn.addEventListener("click", () => {
+        if (game.gameState === "playing") pauseGame();
+        else if (game.gameState === "paused") resumeGame();
+      });
+    }
+    if (resumeBtn) {
+      resumeBtn.addEventListener("click", resumeGame);
+    }
+    if (pauseRestartBtn) {
+      pauseRestartBtn.addEventListener("click", () => {
+        resumeGame();
+        resetLevel();
+      });
+    }
+    if (pauseMenuBtn) {
+      pauseMenuBtn.addEventListener("click", showMainMenu);
+    }
+
+    // Main menu navigation
+    if (startGameBtn) {
+      startGameBtn.addEventListener("click", () => {
+        if (sfx) sfx.unlock();
+        startFromLevel(1);
+      });
+    }
+    if (openLevelsBtn) {
+      openLevelsBtn.addEventListener("click", () => showMenuPanel(menuLevelsPanel));
+    }
+    if (openInstructionsBtn) {
+      openInstructionsBtn.addEventListener("click", () => showMenuPanel(menuInstructionsPanel));
+    }
+    if (openSettingsBtn) {
+      openSettingsBtn.addEventListener("click", () => showMenuPanel(menuSettingsPanel));
+    }
+    if (selectLevel1Btn) {
+      selectLevel1Btn.addEventListener("click", () => {
+        if (sfx) sfx.unlock();
+        startFromLevel(1);
+      });
+    }
+    if (selectLevel2Btn) {
+      selectLevel2Btn.addEventListener("click", () => {
+        if (sfx) sfx.unlock();
+        startFromLevel(2);
+      });
+    }
+    document.querySelectorAll(".menu-back-btn").forEach((btn) => {
+      btn.addEventListener("click", () => showMenuPanel(menuHomePanel));
+    });
+
+    function syncMuteUi(isMuted) {
+      [muteBtn, menuMuteBtn].forEach((b) => {
+        if (!b) return;
+        b.textContent = isMuted ? "Muted" : "Audio On";
+        b.classList.toggle("muted", isMuted);
+        b.setAttribute("aria-pressed", String(isMuted));
+      });
+    }
+
+    function syncVolumeUi(val) {
+      if (volumeSlider) volumeSlider.value = String(val);
+      if (menuVolumeSlider) menuVolumeSlider.value = String(val);
+    }
+
     if (muteBtn && sfx) {
       muteBtn.addEventListener("click", () => {
         sfx.unlock();
-        const isMuted = sfx.toggleMute();
-        muteBtn.textContent = isMuted ? "Muted" : "Audio On";
-        muteBtn.classList.toggle("muted", isMuted);
-        muteBtn.setAttribute("aria-pressed", String(isMuted));
+        syncMuteUi(sfx.toggleMute());
+      });
+    }
+    if (menuMuteBtn && sfx) {
+      menuMuteBtn.addEventListener("click", () => {
+        sfx.unlock();
+        syncMuteUi(sfx.toggleMute());
       });
     }
     if (volumeSlider && sfx) {
       volumeSlider.addEventListener("input", () => {
         sfx.unlock();
-        sfx.setVolume(Number(volumeSlider.value) / 100);
+        const val = Number(volumeSlider.value);
+        syncVolumeUi(val);
+        sfx.setVolume(val / 100);
       });
     }
+    if (menuVolumeSlider && sfx) {
+      menuVolumeSlider.addEventListener("input", () => {
+        sfx.unlock();
+        const val = Number(menuVolumeSlider.value);
+        syncVolumeUi(val);
+        sfx.setVolume(val / 100);
+      });
+    }
+  }
+
+  function showMenuPanel(activePanel) {
+    [menuHomePanel, menuLevelsPanel, menuInstructionsPanel, menuSettingsPanel].forEach((panel) => {
+      if (!panel) return;
+      panel.classList.toggle("hidden", panel !== activePanel);
+    });
+  }
+
+  function showMainMenu() {
+    game.gameState = "menu";
+    game.paused = false;
+    game.levelComplete = false;
+    game.keys.clear();
+    if (pauseOverlay) pauseOverlay.classList.add("hidden");
+    if (levelOverlay) levelOverlay.classList.add("hidden");
+    if (mainMenuOverlay) mainMenuOverlay.classList.remove("hidden");
+    showMenuPanel(menuHomePanel);
+  }
+
+  function startFromLevel(levelNum) {
+    game.score = 0;
+    if (scoreText) scoreText.textContent = "0";
+    game.tutorial = {
+      moved: levelNum > 1,
+      toggledLantern: levelNum > 1,
+      collectedCrystal: levelNum > 1,
+      collectedFuel: levelNum > 1,
+    };
+    if (mainMenuOverlay) mainMenuOverlay.classList.add("hidden");
+    if (pauseOverlay) pauseOverlay.classList.add("hidden");
+    loadLevel(levelNum);
+  }
+
+  function pauseGame() {
+    if (game.gameState !== "playing") return;
+    game.gameState = "paused";
+    game.paused = true;
+    game.keys.clear();
+    if (pauseOverlay) pauseOverlay.classList.remove("hidden");
+  }
+
+  function resumeGame() {
+    if (game.gameState !== "paused") return;
+    game.gameState = "playing";
+    game.paused = false;
+    if (pauseOverlay) pauseOverlay.classList.add("hidden");
   }
 
   function showEndOverlay(mode) {
@@ -596,7 +751,7 @@
   // --- Update ---
   function update(dt) {
     game.time += dt;
-    if (!game.levelComplete) {
+    if (game.gameState === "playing") {
       game.elapsedTime += dt;
       updateHudTimer();
       updatePlayer(dt);
@@ -1129,7 +1284,7 @@
   }
 
   function drawTutorialHint() {
-    if (game.levelComplete) return;
+    if (game.gameState !== "playing") return;
     let hint = "Reach the glowing EXIT on the right!";
     if (game.level === 2) {
       if (isInDarknessZone(game.player.x, game.player.y) && game.player.lanternActive) {
