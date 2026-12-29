@@ -63,6 +63,7 @@
     vines: [],
     waterDrops: [],
     ripples: [],
+    obstacles: [],
   };
 
   // --- Input Setup ---
@@ -246,6 +247,16 @@
       { x: 318, y: 52, len: 74, phase: 1.7 },
       { x: 664, y: 54, len: 88, phase: 2.5 },
       { x: 820, y: 66, len: 68, phase: 0.9 },
+    ];
+
+    // Solid underground obstacles (rocks & pillars) with collision radii
+    game.obstacles = [
+      { type: "pillar", x: 290, y: 270, radius: 28, height: 64 },
+      { type: "pillar", x: 675, y: 262, radius: 30, height: 68 },
+      { type: "rock", x: 215, y: 365, radius: 24 },
+      { type: "rock", x: 485, y: 215, radius: 22 },
+      { type: "rock", x: 745, y: 360, radius: 26 },
+      { type: "boulder", x: 580, y: 382, radius: 20 },
     ];
 
     // Animated water drops from dripping stalactites
@@ -434,6 +445,9 @@
       if (p.vy > 0) p.vy = 0;
     }
 
+    // Resolve collisions against solid rocks and pillars
+    resolveObstacleCollisions(p);
+
     // Smooth idle <-> walk animation state
     const currentSpeed = Math.hypot(p.vx, p.vy);
     const speedRatio = Math.min(1, currentSpeed / p.maxSpeed);
@@ -458,6 +472,32 @@
     } else if (!p.isBlinking && p.blinkTimer <= 0) {
       p.isBlinking = true;
       p.blinkTimer = 0.13;
+    }
+  }
+
+  function resolveObstacleCollisions(p) {
+    for (const obs of game.obstacles) {
+      const dx = p.x - obs.x;
+      const dy = p.y - obs.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = p.radius + obs.radius * 0.85;
+
+      if (dist < minDist) {
+        const nx = dist === 0 ? 1 : dx / dist;
+        const ny = dist === 0 ? 0 : dy / dist;
+        const overlap = minDist - dist;
+
+        // Push player cleanly outside the solid obstacle
+        p.x += nx * overlap;
+        p.y += ny * overlap;
+
+        // Remove velocity component moving into the obstacle so player slides smoothly
+        const vn = p.vx * nx + p.vy * ny;
+        if (vn < 0) {
+          p.vx -= vn * nx;
+          p.vy -= vn * ny;
+        }
+      }
     }
   }
 
@@ -524,9 +564,94 @@
     drawStones();
     drawMushrooms();
     drawWaterDrops();
-    drawPlayer();
+    drawEntitiesSorted();
     drawMotes();
     drawDarknessOverlay();
+  }
+
+  function drawEntitiesSorted() {
+    const items = game.obstacles.map((obs) => ({
+      sortY: obs.y,
+      draw: () => drawObstacle(obs),
+    }));
+    items.push({
+      sortY: game.player.y,
+      draw: drawPlayer,
+    });
+    items.sort((a, b) => a.sortY - b.sortY);
+    for (const item of items) {
+      item.draw();
+    }
+  }
+
+  function drawObstacle(obs) {
+    if (obs.type === "pillar") {
+      const r = obs.radius;
+      const h = obs.height;
+
+      // Ground shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+      ctx.beginPath();
+      ctx.ellipse(obs.x, obs.y + r * 0.45, r * 1.15, r * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pillar shaft
+      const grad = ctx.createLinearGradient(obs.x - r, obs.y, obs.x + r, obs.y);
+      grad.addColorStop(0, "#1c2335");
+      grad.addColorStop(0.45, "#3a4766");
+      grad.addColorStop(1, "#141926");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(obs.x - r * 0.82, obs.y - h, r * 1.64, h + r * 0.35, 8);
+      ctx.fill();
+
+      // Broken top cap
+      ctx.fillStyle = "#465578";
+      ctx.beginPath();
+      ctx.ellipse(obs.x, obs.y - h, r * 0.82, r * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rim cracks
+      ctx.strokeStyle = "rgba(18, 22, 34, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(obs.x - r * 0.35, obs.y - h * 0.65);
+      ctx.lineTo(obs.x - r * 0.1, obs.y - h * 0.45);
+      ctx.lineTo(obs.x - r * 0.25, obs.y - h * 0.22);
+      ctx.stroke();
+      return;
+    }
+
+    // Solid cave rock / boulder
+    const r = obs.radius;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.46)";
+    ctx.beginPath();
+    ctx.ellipse(obs.x, obs.y + r * 0.48, r * 1.08, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const grad = ctx.createLinearGradient(obs.x - r * 0.5, obs.y - r, obs.x + r * 0.5, obs.y + r * 0.6);
+    grad.addColorStop(0, obs.type === "boulder" ? "#54627e" : "#44516e");
+    grad.addColorStop(1, "#1b2233");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(obs.x - r, obs.y + r * 0.18);
+    ctx.lineTo(obs.x - r * 0.68, obs.y - r * 0.66);
+    ctx.lineTo(obs.x + r * 0.08, obs.y - r * 0.88);
+    ctx.lineTo(obs.x + r * 0.78, obs.y - r * 0.5);
+    ctx.lineTo(obs.x + r, obs.y + r * 0.24);
+    ctx.lineTo(obs.x + r * 0.48, obs.y + r * 0.52);
+    ctx.lineTo(obs.x - r * 0.56, obs.y + r * 0.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle top highlight edge
+    ctx.strokeStyle = "rgba(145, 172, 215, 0.28)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(obs.x - r * 0.64, obs.y - r * 0.6);
+    ctx.lineTo(obs.x + r * 0.08, obs.y - r * 0.82);
+    ctx.lineTo(obs.x + r * 0.7, obs.y - r * 0.46);
+    ctx.stroke();
   }
 
   function drawCaveBackground() {
