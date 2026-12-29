@@ -17,11 +17,15 @@
       x: GAME_WIDTH * 0.5,
       y: GAME_HEIGHT * 0.62,
       radius: 16,
-      speed: 220,
+      maxSpeed: 240,
+      accel: 1400,
+      friction: 1100,
       vx: 0,
       vy: 0,
       facing: 1,
-      lanternRadius: 190,
+      walkCycle: 0,
+      isMoving: false,
+      lanternRadius: 195,
     },
     motes: [],
     ceilingPoints: [],
@@ -252,39 +256,106 @@
     updateWater(dt);
   }
 
+  function samplePolylineY(points, x) {
+    if (x <= points[0].x) return points[0].y;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i];
+      const b = points[i + 1];
+      if (x >= a.x && x <= b.x) {
+        const t = (x - a.x) / (b.x - a.x || 1);
+        return a.y + (b.y - a.y) * t;
+      }
+    }
+    return points[points.length - 1].y;
+  }
+
+  function sampleWallX(points, y) {
+    // Skip top/bottom corner anchors (index 0 and last) so we sample the inner jagged rock edge
+    const inner = points.slice(1, -1);
+    if (y <= inner[0].y) return inner[0].x;
+    for (let i = 0; i < inner.length - 1; i++) {
+      const a = inner[i];
+      const b = inner[i + 1];
+      if (y >= a.y && y <= b.y) {
+        const t = (y - a.y) / (b.y - a.y || 1);
+        return a.x + (b.x - a.x) * t;
+      }
+    }
+    return inner[inner.length - 1].x;
+  }
+
   function updatePlayer(dt) {
     const p = game.player;
-    let dx = 0;
-    let dy = 0;
+    let inputX = 0;
+    let inputY = 0;
 
-    if (game.keys.has("w") || game.keys.has("arrowup")) dy -= 1;
-    if (game.keys.has("s") || game.keys.has("arrowdown")) dy += 1;
-    if (game.keys.has("a") || game.keys.has("arrowleft")) dx -= 1;
-    if (game.keys.has("d") || game.keys.has("arrowright")) dx += 1;
+    if (game.keys.has("w") || game.keys.has("arrowup")) inputY -= 1;
+    if (game.keys.has("s") || game.keys.has("arrowdown")) inputY += 1;
+    if (game.keys.has("a") || game.keys.has("arrowleft")) inputX -= 1;
+    if (game.keys.has("d") || game.keys.has("arrowright")) inputX += 1;
 
-    if (dx !== 0 && dy !== 0) {
+    if (inputX !== 0 && inputY !== 0) {
       const inv = 1 / Math.SQRT2;
-      dx *= inv;
-      dy *= inv;
+      inputX *= inv;
+      inputY *= inv;
     }
 
-    if (dx !== 0) {
-      p.facing = dx > 0 ? 1 : -1;
+    if (inputX !== 0) {
+      p.facing = inputX > 0 ? 1 : -1;
     }
 
-    p.vx = dx * p.speed;
-    p.vy = dy * p.speed;
+    // Smooth acceleration & deceleration
+    if (inputX !== 0 || inputY !== 0) {
+      p.vx += inputX * p.accel * dt;
+      p.vy += inputY * p.accel * dt;
+
+      const speed = Math.hypot(p.vx, p.vy);
+      if (speed > p.maxSpeed) {
+        const scale = p.maxSpeed / speed;
+        p.vx *= scale;
+        p.vy *= scale;
+      }
+    } else {
+      const speed = Math.hypot(p.vx, p.vy);
+      if (speed > 0) {
+        const drop = p.friction * dt;
+        const nextSpeed = Math.max(0, speed - drop);
+        const scale = nextSpeed / speed;
+        p.vx *= scale;
+        p.vy *= scale;
+      }
+    }
 
     p.x += p.vx * dt;
     p.y += p.vy * dt;
 
-    // Keep player inside the playable cavern bounds
-    const padX = p.radius + 78;
-    const minY = 128;
-    const maxY = GAME_HEIGHT - 108;
+    // Collide against the actual jagged cave walls, ceiling, and floor
+    const minX = sampleWallX(game.leftWallPoints, p.y) + p.radius + 8;
+    const maxX = sampleWallX(game.rightWallPoints, p.y) - p.radius - 8;
+    if (p.x < minX) {
+      p.x = minX;
+      if (p.vx < 0) p.vx = 0;
+    } else if (p.x > maxX) {
+      p.x = maxX;
+      if (p.vx > 0) p.vx = 0;
+    }
 
-    p.x = Math.max(padX, Math.min(GAME_WIDTH - padX, p.x));
-    p.y = Math.max(minY, Math.min(maxY, p.y));
+    const minY = samplePolylineY(game.ceilingPoints, p.x) + p.radius + 24;
+    const maxY = samplePolylineY(game.floorPoints, p.x) - p.radius - 4;
+    if (p.y < minY) {
+      p.y = minY;
+      if (p.vy < 0) p.vy = 0;
+    } else if (p.y > maxY) {
+      p.y = maxY;
+      if (p.vy > 0) p.vy = 0;
+    }
+
+    // Walking animation cycle
+    const currentSpeed = Math.hypot(p.vx, p.vy);
+    p.isMoving = currentSpeed > 12;
+    if (p.isMoving) {
+      p.walkCycle += dt * (4 + (currentSpeed / p.maxSpeed) * 7);
+    }
   }
 
   function updateMotes(dt) {
@@ -721,41 +792,105 @@
 
   function drawPlayer() {
     const p = game.player;
-    const bob = Math.sin(game.time * 4) * 2;
-    const lanternX = p.x + p.facing * 18;
-    const lanternY = p.y - 2 + bob;
+    const moveBob = p.isMoving ? Math.abs(Math.sin(p.walkCycle)) * -3.5 : Math.sin(game.time * 3.2) * 1.4;
+    const stride = p.isMoving ? Math.sin(p.walkCycle) * 5.5 : 0;
+    const sway = Math.max(-5, Math.min(5, -p.vx * 0.025));
+    const lanternX = p.x + p.facing * 20;
+    const lanternY = p.y - 2 + moveBob;
 
     // Ground shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y + p.radius + 4, p.radius * 0.9, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y + p.radius + 5, p.radius * 0.95, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Player body placeholder (cloaked explorer silhouette)
-    ctx.fillStyle = "#2f3a52";
+    // Explorer boots / legs
+    ctx.strokeStyle = "#1c2333";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.roundRect(p.x - 11, p.y - 12 + bob, 22, 28, 9);
-    ctx.fill();
-
-    // Hood / head placeholder
-    ctx.fillStyle = "#3f4d6b";
-    ctx.beginPath();
-    ctx.arc(p.x, p.y - 18 + bob, 10, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Lantern handle arm
-    ctx.strokeStyle = "#6c7a99";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(p.x + p.facing * 8, p.y - 4 + bob);
-    ctx.lineTo(lanternX, lanternY - 5);
+    ctx.moveTo(p.x - 4, p.y + 8 + moveBob);
+    ctx.lineTo(p.x - 4 + stride, p.y + 18);
+    ctx.moveTo(p.x + 4, p.y + 8 + moveBob);
+    ctx.lineTo(p.x + 4 - stride, p.y + 18);
     ctx.stroke();
 
-    // Lantern core
-    const flicker = 1 + Math.sin(game.time * 13) * 0.08 + Math.cos(game.time * 23) * 0.05;
-    ctx.fillStyle = "#ffd98a";
+    // Backpack behind player
+    ctx.fillStyle = "#5c4030";
     ctx.beginPath();
-    ctx.arc(lanternX, lanternY, 4.5 * flicker, 0, Math.PI * 2);
+    ctx.roundRect(p.x - p.facing * 14 - 5, p.y - 10 + moveBob, 10, 18, 4);
+    ctx.fill();
+
+    // Flowing scarf trailing slightly with velocity
+    ctx.strokeStyle = "#c8553d";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(p.x - p.facing * 4, p.y - 10 + moveBob);
+    ctx.quadraticCurveTo(
+      p.x - p.facing * 12 + sway,
+      p.y - 6 + moveBob,
+      p.x - p.facing * 18 + sway * 1.6,
+      p.y + 1 + moveBob
+    );
+    ctx.stroke();
+
+    // Coat / cloak body
+    ctx.fillStyle = "#2d3b54";
+    ctx.beginPath();
+    ctx.roundRect(p.x - 11, p.y - 12 + moveBob, 22, 24, 8);
+    ctx.fill();
+
+    // Warm rim highlight facing the lantern
+    ctx.strokeStyle = "rgba(255, 204, 112, 0.35)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(p.x + p.facing * 10, p.y - 9 + moveBob);
+    ctx.lineTo(p.x + p.facing * 10, p.y + 8 + moveBob);
+    ctx.stroke();
+
+    // Head
+    ctx.fillStyle = "#e0c2a8";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 18 + moveBob, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye facing movement direction
+    ctx.fillStyle = "#182030";
+    ctx.beginPath();
+    ctx.arc(p.x + p.facing * 3.5, p.y - 18.5 + moveBob, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Explorer hat / hood
+    ctx.fillStyle = "#3f4f6e";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 20 + moveBob, 9.5, Math.PI, 0, false);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#2b364d";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(p.x - 12, p.y - 20 + moveBob);
+    ctx.lineTo(p.x + 12, p.y - 20 + moveBob);
+    ctx.stroke();
+
+    // Lantern arm
+    ctx.strokeStyle = "#4b5d7e";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(p.x + p.facing * 6, p.y - 4 + moveBob);
+    ctx.lineTo(lanternX, lanternY - 7);
+    ctx.stroke();
+
+    // Lantern casing
+    ctx.fillStyle = "#8c6d3b";
+    ctx.fillRect(lanternX - 4.5, lanternY - 7, 9, 2.5);
+    ctx.fillRect(lanternX - 4.5, lanternY + 4.5, 9, 2.5);
+
+    // Lantern flame core
+    const flicker = 1 + Math.sin(game.time * 13) * 0.08 + Math.cos(game.time * 23) * 0.05;
+    ctx.fillStyle = "#ffdfa0";
+    ctx.beginPath();
+    ctx.arc(lanternX, lanternY, 4.4 * flicker, 0, Math.PI * 2);
     ctx.fill();
   }
 
