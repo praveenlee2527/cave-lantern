@@ -1,0 +1,96 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-deep: #07080c;
+  --bg-panel: #0f121a;
+  --border-subtle: #23293a;
+  --text-main: #e6e9f2;
+  --text-muted: #8b93a8;
+  --lantern-amber: #f5b951;
+}
+
+body {
+  min-height: 100vh;
+  background: radial-gradient(circle at center, #121622 0%, var(--bg-deep) 75%);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.game-shell {
+  width: 100%;
+  max-width: 992px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.game-header {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.game-header h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lantern-amber);
+  text-shadow: 0 0 18px rgba(245, 185, 81, 0.25);
+}
+
+.subtitle {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  color: var(--text-main);
+  background: #1a2030;
+  border: 1px solid #303952;
+  border-radius: 4px;
+}
+
+.canvas-frame {
+  width: 100%;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(245, 185, 81, 0.08);
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: #080a10;
+}
+
+.game-footer {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}

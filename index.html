@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cave Lantern</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <h1>Cave Lantern</h1>
+      <p class="subtitle">Move with <kbd>WASD</kbd> or <kbd>Arrow Keys</kbd></p>
+    </header>
+
+    <div class="canvas-frame">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Cave Lantern game canvas"></canvas>
+    </div>
+
+    <footer class="game-footer">
+      <span id="statusText">Exploring the caverns...</span>
+    </footer>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
